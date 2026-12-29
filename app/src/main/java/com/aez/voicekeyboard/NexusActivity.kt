@@ -84,6 +84,10 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         quick.addView(chip("اتصال AI") { showAiSettings() }, LinearLayout.LayoutParams(0, -2, 1f))
         quick.addView(chip("گفت‌وگوی جدید") { clearConversation() }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(quick)
+        val extra = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        extra.addView(chip("دکمه شناور") { toggleBubble() }, LinearLayout.LayoutParams(0, -2, 1f))
+        extra.addView(chip("بیدارباش صوتی") { toggleWakeWord() }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(extra)
 
         val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 10, 0, 0) }
         input = EditText(this).apply {
@@ -235,6 +239,50 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         speech?.startListening(intent)
     }
 
+
+
+    private fun toggleBubble() {
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            AlertDialog.Builder(this).setTitle("اجازهٔ دکمهٔ شناور")
+                .setMessage("برای نمایش N روی برنامه‌های دیگر، اجازهٔ نمایش روی صفحه را در تنظیمات اندروید فعال کن.")
+                .setPositiveButton("تنظیمات") { _, _ -> startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+                .setNegativeButton("لغو", null).show()
+            return
+        }
+        val prefsRuntime = getSharedPreferences("nexus_runtime", MODE_PRIVATE)
+        if (prefsRuntime.getBoolean("bubble_enabled", false)) {
+            stopService(Intent(this, NexusBubbleService::class.java))
+            prefsRuntime.edit().putBoolean("bubble_enabled", false).apply()
+            reply("دکمهٔ شناور خاموش شد.", false)
+        } else {
+            startService(Intent(this, NexusBubbleService::class.java))
+            prefsRuntime.edit().putBoolean("bubble_enabled", true).apply()
+            reply("دکمهٔ شناور N فعال شد.", false)
+        }
+    }
+
+    private fun toggleWakeWord() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 72)
+            return
+        }
+        val runtime = getSharedPreferences("nexus_runtime", MODE_PRIVATE)
+        if (runtime.getBoolean("wake_enabled", false)) {
+            stopService(Intent(this, WakeWordService::class.java))
+            runtime.edit().putBoolean("wake_enabled", false).apply()
+            reply("گوش‌به‌فرمان خاموش شد.", false)
+            return
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 73)
+            return
+        }
+        try {
+            startForegroundService(Intent(this, WakeWordService::class.java))
+            runtime.edit().putBoolean("wake_enabled", true).apply()
+            reply("گوش‌به‌فرمان فعال شد. عبارت «سلام نکسوس» را بگو. اعلان و نشانگر میکروفون اندروید روشن می‌ماند.", false)
+        } catch (_: Exception) { reply("اندروید اجازهٔ شروع سرویس صوتی را نداد. برنامه را در پیش‌زمینه باز نگه دار و دوباره امتحان کن.", false) }
+    }
 
     private fun loadConversation(): JSONArray {
         return try {
