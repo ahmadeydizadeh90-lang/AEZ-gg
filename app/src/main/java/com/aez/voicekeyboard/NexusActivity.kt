@@ -691,23 +691,88 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(22, 8, 22, 0) }
         fun field(hintText: String, value: String, secret: Boolean = false): EditText =
             EditText(this).apply {
-                hint = hintText; setText(value)
+                hint = hintText
+                setText(value)
                 if (secret) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 setSingleLine(true)
             }
-        val endpoint = field("API endpoint", prefs.getString("endpoint", "https://api.openai.com/v1/chat/completions") ?: "")
-        val model = field("Model", prefs.getString("model", "gpt-4o-mini") ?: "")
-        val key = field("API key (اختیاری)", prefs.getString("api_key", "") ?: "", true)
-        box.addView(endpoint); box.addView(model); box.addView(key)
-        AlertDialog.Builder(this).setTitle("اتصال مغز هوش مصنوعی")
-            .setMessage("از یک سرویس سازگار با قالب OpenAI استفاده کن. کلید فقط در حافظهٔ خصوصی همین برنامه ذخیره می‌شود و نباید در GitHub قرار بگیرد.")
+        val endpoint = field("آدرس API سازگار با OpenAI", prefs.getString("endpoint", "https://api.openai.com/v1/chat/completions") ?: "")
+        val model = field("نام مدل", prefs.getString("model", "gpt-4o-mini") ?: "")
+        val key = field("کلید API", prefs.getString("api_key", "") ?: "", true)
+        box.addView(TextView(this).apply { text = "آدرس سرویس"; setTextColor(0xFFB7C0CF.toInt()) })
+        box.addView(endpoint)
+        box.addView(TextView(this).apply { text = "مدل"; setTextColor(0xFFB7C0CF.toInt()) })
+        box.addView(model)
+        box.addView(TextView(this).apply { text = "کلید API (روی GitHub قرار نمی‌گیرد)"; setTextColor(0xFFB7C0CF.toInt()) })
+        box.addView(key)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("اتصال مغز هوش مصنوعی")
+            .setMessage("برای گفت‌وگوی آزاد، باید یک سرویس آنلاین سازگار با قالب OpenAI و کلید معتبر داشته باشی. NEXUS خودش کلید رایگان یا حساب سرویس‌دهنده ایجاد نمی‌کند. کلید فقط در فضای خصوصی برنامه ذخیره می‌شود.")
             .setView(box)
-            .setPositiveButton("ذخیره") { _, _ ->
-                prefs.edit().putString("endpoint", endpoint.text.toString().trim())
-                    .putString("model", model.text.toString().trim()).putString("api_key", key.text.toString().trim()).apply()
-                reply("تنظیمات مغز ذخیره شد. حالا می‌تونی سؤال‌های عمومی رو بپرسی.", false)
+            .setPositiveButton("ذخیره", null)
+            .setNeutralButton("تست اتصال", null)
+            .setNegativeButton("لغو", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val ep = endpoint.text.toString().trim()
+                val md = model.text.toString().trim()
+                val ky = key.text.toString().trim()
+                if (!ep.startsWith("https://") || md.isBlank() || ky.isBlank()) {
+                    Toast.makeText(this, "آدرس HTTPS، نام مدل و کلید API را کامل کن.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                prefs.edit().putString("endpoint", ep).putString("model", md).putString("api_key", ky).apply()
+                dialog.dismiss()
+                buildUi()
+                restoreConversation()
+                Toast.makeText(this, "تنظیمات ذخیره شد. حالا اتصال را تست کن.", Toast.LENGTH_LONG).show()
             }
-            .setNegativeButton("لغو", null).show()
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val ep = endpoint.text.toString().trim()
+                val md = model.text.toString().trim()
+                val ky = key.text.toString().trim()
+                if (!ep.startsWith("https://") || md.isBlank() || ky.isBlank()) {
+                    Toast.makeText(this, "برای تست، آدرس HTTPS، مدل و کلید را وارد کن.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                testAiConnection(ep, md, ky)
+            }
+        }
+        dialog.show()
+    }
+
+    private fun testAiConnection(endpoint: String, model: String, key: String) {
+        status.text = "● در حال آزمایش اتصال..."
+        status.setTextColor(0xFFFFC46B.toInt())
+        Thread {
+            val result = try {
+                val messages = JSONArray()
+                    .put(JSONObject().put("role", "system").put("content", "Reply with a short Persian greeting."))
+                    .put(JSONObject().put("role", "user").put("content", "سلام"))
+                val body = JSONObject().put("model", model).put("messages", messages).toString()
+                    .toRequestBody("application/json; charset=utf-8".toMediaType())
+                val request = Request.Builder().url(endpoint).header("Authorization", "Bearer $key").post(body).build()
+                http.newCall(request).execute().use { response ->
+                    val responseText = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) "خطای سرور HTTP ${response.code}. آدرس، مدل، کلید یا سهمیه را بررسی کن."
+                    else {
+                        val answer = JSONObject(responseText).getJSONArray("choices").getJSONObject(0)
+                            .getJSONObject("message").optString("content")
+                        if (answer.isNotBlank()) "اتصال موفق است. پاسخ آزمایشی: " + answer.take(180)
+                        else "سرور پاسخ داد، اما متن پاسخ خالی بود."
+                    }
+                }
+            } catch (e: Exception) {
+                "اتصال ناموفق بود: " + (e.message ?: "خطای شبکه یا قالب پاسخ")
+            }
+            runOnUiThread {
+                status.text = if (result.startsWith("اتصال موفق")) "● مغز AI متصل است" else "● اتصال AI نیاز به بررسی دارد"
+                status.setTextColor(if (result.startsWith("اتصال موفق")) 0xFF63D6A0.toInt() else 0xFFFFB45C.toInt())
+                AlertDialog.Builder(this).setTitle("نتیجهٔ تست اتصال").setMessage(result)
+                    .setPositiveButton("باشه", null).show()
+            }
+        }.start()
     }
 
     private fun askAi(prompt: String) {
