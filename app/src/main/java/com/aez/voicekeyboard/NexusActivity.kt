@@ -53,6 +53,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     private val maxAgentRounds = 3
     private val apiKeyAlias = "aez_nexus_api_key_v1"
     private var requestInFlight = false
+    private var micButton: Button? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -156,9 +157,9 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
-        val mic = actionButton("🎙") { toggleVoiceConversation() }
-        styleButton(mic, false)
-        composer.addView(mic, LinearLayout.LayoutParams(52, 52).apply { leftMargin = 6 })
+        micButton = actionButton("🎙") { toggleVoiceConversation() }
+        styleButton(micButton!!, false)
+        composer.addView(micButton, LinearLayout.LayoutParams(52, 52).apply { leftMargin = 6 })
         val send = actionButton("➤") { sendCurrentMessage() }
         styleButton(send, true)
         composer.addView(send, LinearLayout.LayoutParams(52, 52).apply { leftMargin = 5 })
@@ -240,6 +241,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         menu.menu.add(0, 4, 4, "تنظیمات کنترل و مجوزها")
         menu.menu.add(0, 5, 5, "دکمهٔ شناور")
         menu.menu.add(0, 6, 6, "بیدارباش صوتی")
+        menu.menu.add(0, 7, 7, "قابلیت‌های دستیار")
         menu.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> showAiSettings()
@@ -248,10 +250,33 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
                 4 -> showPermissionDashboard()
                 5 -> toggleBubble()
                 6 -> toggleWakeWord()
+                7 -> showCapabilities()
             }
             true
         }
         menu.show()
+    }
+
+    private fun showCapabilities() {
+        val details = """قابلیت‌های AEZ NEXUS
+
+• مکالمهٔ آزاد فارسی و پاسخ هوشمند: نیازمند اتصال AI و کلید معتبر.
+• مکالمهٔ صوتی: تشخیص گفتار فارسی و پاسخ صوتی نوبتی.
+• گردش‌کار چندمرحله‌ای: برنامه‌ریزی و تأیید پیش از اجرای کارها.
+• حافظه: تاریخچهٔ مکالمه و یادداشت محلی قابل پاک‌سازی.
+• مدیریت فایل: فایل‌های داخل فضای خصوصی NEXUS و اشتراک‌گذاری.
+• تحقیق وب: دریافت و خلاصه‌سازی نتایج متنی.
+• اطلاعات دستگاه: مشخصات پایه، باتری و حافظه هنگام درخواست.
+• کدنویسی: راهنمایی و تولید کد با مدل AI متصل‌شده.
+• اعلان‌ها: فقط پس از فعال‌سازی مجوز و تأیید هر بار.
+• بینایی صفحه: متن‌های قابل‌دسترسی، نه تحلیل تصویری صفحه.
+• اسکرول Reels: زمان‌بندی‌شده، نه تشخیص دقیق پایان ویدیو.
+
+بعضی قابلیت‌ها به مجوز اندروید و سرویس آنلاین وابسته‌اند."""
+        AlertDialog.Builder(this).setTitle("قابلیت‌های NEXUS")
+            .setMessage(details)
+            .setPositiveButton("اتصال AI") { _, _ -> showAiSettings() }
+            .setNegativeButton("بستن", null).show()
     }
 
     private fun showFeatureMenu() {
@@ -481,6 +506,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     private fun toggleVoiceConversation() {
         voiceConversationEnabled = !voiceConversationEnabled
         if (voiceConversationEnabled) {
+            micButton?.text = "■"
             status.text = "● گوش‌به‌فرمان..."
             status.setTextColor(0xFF63D6A0.toInt())
             startVoice()
@@ -488,6 +514,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             speech?.stopListening()
             speech?.cancel()
             tts?.stop()
+            micButton?.text = "🎙"
             status.text = "● آمادهٔ گفت‌وگو"
             status.setTextColor(0xFF63D6A0.toInt())
         }
@@ -1068,7 +1095,15 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 71 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startVoice()
+        if (requestCode == 71) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startVoice()
+            else {
+                voiceConversationEnabled = false
+                micButton?.text = "🎙"
+                status.text = "● دسترسی میکروفون داده نشد"
+                status.setTextColor(0xFFFFB45C.toInt())
+            }
+        }
         if (requestCode == 72 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) toggleWakeWord()
         if (requestCode == 73 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) toggleWakeWord()
     }
