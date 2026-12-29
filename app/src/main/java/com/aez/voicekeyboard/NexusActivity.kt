@@ -596,6 +596,8 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
                 val messages = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt + memoryContext))
                 val start = maxOf(0, conversation.length() - 24)
                 for (i in start until conversation.length()) messages.put(conversation.getJSONObject(i))
+                val lastUserText = if (conversation.length() > 0) conversation.optJSONObject(conversation.length() - 1)?.optString("content").orEmpty() else ""
+                if (lastUserText != prompt) messages.put(JSONObject().put("role", "user").put("content", prompt))
                 val body = JSONObject().put("model", model).put("messages", messages).toString()
                     .toRequestBody("application/json; charset=utf-8".toMediaType())
                 val request = Request.Builder().url(endpoint).header("Authorization", "Bearer $key").post(body).build()
