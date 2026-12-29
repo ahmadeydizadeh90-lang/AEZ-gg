@@ -47,6 +47,19 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) {
+                if (voiceConversationEnabled) android.os.Handler(mainLooper).postDelayed({
+                    if (voiceConversationEnabled) startVoice()
+                }, 350L)
+            }
+            override fun onError(utteranceId: String?) {
+                if (voiceConversationEnabled) android.os.Handler(mainLooper).postDelayed({
+                    if (voiceConversationEnabled) startVoice()
+                }, 500L)
+            }
+        })
         buildUi()
         if (conversation.length() == 0) reply("سلام! من AEZ NEXUS هستم. می‌تونی تایپ کنی، صحبت کنی یا از من سؤال بپرسی. برای پاسخ‌های هوشمند، اتصال AI را تنظیم کن.", false)
         else restoreConversation()
