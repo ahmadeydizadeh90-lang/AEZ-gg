@@ -1,0 +1,300 @@
+package com.aez.voicekeyboard
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.view.Gravity
+import android.widget.*
+import android.text.InputType
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.OkHttpClient
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+class NexusActivity : Activity(), TextToSpeech.OnInitListener {
+    private lateinit var transcript: LinearLayout
+    private lateinit var input: EditText
+    private lateinit var status: TextView
+    private var speech: SpeechRecognizer? = null
+    private var tts: TextToSpeech? = null
+    private val http by lazy { OkHttpClient.Builder().callTimeout(45, TimeUnit.SECONDS).build() }
+    private val prefs by lazy { getSharedPreferences("nexus_config", MODE_PRIVATE) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        tts = TextToSpeech(this, this)
+        buildUi()
+        addMessage("NEXUS", "سلام! من AEZ NEXUS هستم. می‌تونی تایپ کنی یا دکمهٔ میکروفون رو بزنی. فعلاً فرمان‌های پایه مثل باز کردن برنامه و جست‌وجو آماده‌اند.")
+    }
+
+    private fun buildUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 18, 18, 12)
+            setBackgroundColor(0xFF0B0D12.toInt())
+        }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4, 8, 4, 14) }
+        val brand = TextView(this).apply {
+            text = "AEZ  NEXUS"
+            textSize = 28f
+            setTextColor(0xFFFF414B.toInt())
+            gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        val subtitle = TextView(this).apply {
+            text = "AUTONOMOUS ANDROID ASSISTANT"
+            textSize = 10f
+            letterSpacing = 0.18f
+            setTextColor(0xFF9AA3B2.toInt())
+            gravity = Gravity.CENTER
+        }
+        status = TextView(this).apply {
+            text = "● آماده به کار"
+            textSize = 12f
+            setTextColor(0xFF63D6A0.toInt())
+            gravity = Gravity.CENTER
+            setPadding(4, 10, 4, 4)
+        }
+        header.addView(brand); header.addView(subtitle); header.addView(status)
+        root.addView(header)
+
+        val scroll = ScrollView(this).apply { fillViewport = true }
+        transcript = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(2, 8, 2, 8) }
+        scroll.addView(transcript)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        quick.addView(chip("تنظیمات") { runCommand("تنظیمات گوشی را باز کن") }, LinearLayout.LayoutParams(0, -2, 1f))
+        quick.addView(chip("جست‌وجو") { input.setText("جست‌وجو کن "); input.setSelection(input.text.length) }, LinearLayout.LayoutParams(0, -2, 1f))
+        quick.addView(chip("اتصال AI") { showAiSettings() }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(quick)
+
+        val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 10, 0, 0) }
+        input = EditText(this).apply {
+            hint = "به NEXUS فرمان بده..."
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF7C8492.toInt())
+            textSize = 15f; maxLines = 3; setPadding(14, 12, 14, 12)
+            setBackgroundColor(0xFF1B202B.toInt())
+        }
+        composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        composer.addView(actionButton("🎙") { startVoice() }, LinearLayout.LayoutParams(52, 50).apply { leftMargin = 6 })
+        composer.addView(actionButton("➤") {
+            val text = input.text.toString().trim()
+            if (text.isNotEmpty()) { input.setText(""); runCommand(text) }
+        }, LinearLayout.LayoutParams(52, 50).apply { leftMargin = 6 })
+        root.addView(composer)
+
+        val footer = TextView(this).apply {
+            text = "کارهای حساس مثل ارسال پیام یا حذف اطلاعات فقط با تأیید کاربر انجام می‌شوند."
+            textSize = 10f; setTextColor(0xFF727B89.toInt()); gravity = Gravity.CENTER; setPadding(4, 10, 4, 0)
+        }
+        root.addView(footer)
+        setContentView(root)
+    }
+
+    private fun chip(label: String, action: () -> Unit): Button =
+        Button(this).apply { text = label; textSize = 10f; isAllCaps = false; setTextColor(0xFFFF8B91.toInt()); setOnClickListener { action() } }
+
+    private fun actionButton(label: String, action: () -> Unit): Button =
+        Button(this).apply { text = label; textSize = 18f; isAllCaps = false; setOnClickListener { action() } }
+
+    private fun addMessage(who: String, message: String) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(14, 10, 14, 10)
+            setBackgroundColor(if (who == "NEXUS") 0xFF191E29.toInt() else 0xFF25202A.toInt())
+        }
+        card.addView(TextView(this).apply {
+            text = who; textSize = 10f
+            setTextColor(if (who == "NEXUS") 0xFFFF6971.toInt() else 0xFFB7C0CF.toInt())
+        })
+        card.addView(TextView(this).apply {
+            text = message; textSize = 14f; setTextColor(0xFFF2F4F8.toInt()); setPadding(0, 5, 0, 0)
+        })
+        transcript.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 10 })
+    }
+
+    private fun reply(message: String, speak: Boolean = true) {
+        addMessage("NEXUS", message)
+        status.text = "● آماده به کار"; status.setTextColor(0xFF63D6A0.toInt())
+        if (speak) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "nexus_reply")
+    }
+
+    private fun runCommand(raw: String) {
+        val command = raw.trim()
+        if (command.isEmpty()) return
+        addMessage("YOU", command)
+        status.text = "● در حال بررسی فرمان..."; status.setTextColor(0xFFFFC46B.toInt())
+        val normalized = command.lowercase(Locale.ROOT)
+        when {
+            normalized in listOf("سلام", "درود", "hello", "hi") -> reply("سلام! آماده‌ام. چه کاری انجام بدم؟")
+            normalized.contains("ساعت") || normalized.contains("زمان") ->
+                reply("ساعت فعلی دستگاه: " + java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date()))
+            normalized.contains("راهنما") || normalized == "help" ->
+                reply("فعلاً می‌تونم برنامه‌ها رو باز کنم، وب رو جست‌وجو کنم و با مغز AI متصل‌شده گفت‌وگو کنم. نمونه: «کروم رو باز کن» یا «جست‌وجو کن اخبار فناوری».")
+            normalized.contains("جستجو") || normalized.contains("جست‌وجو") || normalized.startsWith("search ") ->
+                searchWeb(extractQuery(command))
+            normalized.contains("باز کن") || normalized.startsWith("open ") ->
+                openApp(extractAppName(command))
+            normalized.contains("تنظیمات") && (normalized.contains("گوشی") || normalized.contains("اندروید")) ->
+                openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "تنظیمات")
+            else -> askAi(command)
+        }
+    }
+
+    private fun extractQuery(text: String): String =
+        text.replace(Regex("(?i)جست[وجوآ]+\\s*(کن|برای)?"), "")
+            .replace(Regex("(?i)^search\\s*"), "").trim().ifEmpty { text }
+
+    private fun extractAppName(text: String): String =
+        text.replace("باز کن", "").replace(Regex("(?i)^open\\s*"), "").trim()
+
+    private fun searchWeb(query: String) {
+        if (query.isBlank()) { reply("چی رو جست‌وجو کنم؟"); return }
+        try {
+            val intent = Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, query)
+            if (intent.resolveActivity(packageManager) != null) startActivity(intent)
+            else startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(query))))
+            reply("جست‌وجوی وب برای «$query» باز شد.")
+        } catch (_: Exception) { reply("مرورگر یا برنامهٔ جست‌وجو در دسترس نیست.") }
+    }
+
+    private fun openApp(name: String) {
+        val aliases = mapOf("تنظیمات" to "settings", "کروم" to "chrome", "مرورگر" to "browser",
+            "یوتیوب" to "youtube", "نقشه" to "maps", "دوربین" to "camera",
+            "ماشین حساب" to "calculator", "تلگرام" to "telegram")
+        val target = aliases[name] ?: name
+        val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+        val match = apps.firstOrNull { app ->
+            val label = packageManager.getApplicationLabel(app).toString().lowercase(Locale.ROOT)
+            label.contains(target.lowercase(Locale.ROOT)) || app.packageName.contains(target.lowercase(Locale.ROOT))
+        }
+        if (match != null) {
+            val launch = packageManager.getLaunchIntentForPackage(match.packageName)
+            if (launch != null) {
+                startActivity(launch)
+                reply("برنامهٔ ${packageManager.getApplicationLabel(match)} باز شد.")
+                return
+            }
+        }
+        reply("برنامهٔ «$name» پیدا نشد. می‌تونی اسم دقیق‌ترش رو بگی.")
+    }
+
+    private fun openIntent(intent: Intent, label: String) {
+        try { startActivity(intent); reply("$label باز شد.") }
+        catch (_: Exception) { reply("امکان باز کردن $label وجود ندارد.") }
+    }
+
+    private fun startVoice() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 71); return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { reply("سرویس تشخیص گفتار روی این دستگاه در دسترس نیست.", false); return }
+        speech?.destroy()
+        speech = SpeechRecognizer.createSpeechRecognizer(this)
+        speech?.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { status.text = "● گوش می‌دم..." }
+            override fun onBeginningOfSpeech() { status.text = "● صدات دریافت شد..." }
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { status.text = "● در حال تشخیص..." }
+            override fun onError(error: Int) { status.text = "● تشخیص گفتار ناموفق بود"; status.setTextColor(0xFFFF9B65.toInt()) }
+            override fun onResults(results: Bundle?) {
+                val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val spoken = words?.firstOrNull().orEmpty()
+                if (spoken.isNotBlank()) runCommand(spoken) else reply("متوجه نشدم؛ دوباره امتحان کن.", false)
+            }
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "fa-IR")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+        }
+        speech?.startListening(intent)
+    }
+
+    private fun showAiSettings() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(22, 8, 22, 0) }
+        fun field(hintText: String, value: String, secret: Boolean = false): EditText =
+            EditText(this).apply {
+                hint = hintText; setText(value)
+                if (secret) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                setSingleLine(true)
+            }
+        val endpoint = field("API endpoint", prefs.getString("endpoint", "https://api.openai.com/v1/chat/completions") ?: "")
+        val model = field("Model", prefs.getString("model", "gpt-4o-mini") ?: "")
+        val key = field("API key (اختیاری)", prefs.getString("api_key", "") ?: "", true)
+        box.addView(endpoint); box.addView(model); box.addView(key)
+        AlertDialog.Builder(this).setTitle("اتصال مغز هوش مصنوعی")
+            .setMessage("از یک سرویس سازگار با قالب OpenAI استفاده کن. کلید فقط در حافظهٔ خصوصی همین برنامه ذخیره می‌شود و نباید در GitHub قرار بگیرد.")
+            .setView(box)
+            .setPositiveButton("ذخیره") { _, _ ->
+                prefs.edit().putString("endpoint", endpoint.text.toString().trim())
+                    .putString("model", model.text.toString().trim()).putString("api_key", key.text.toString().trim()).apply()
+                reply("تنظیمات مغز ذخیره شد. حالا می‌تونی سؤال‌های عمومی رو بپرسی.", false)
+            }
+            .setNegativeButton("لغو", null).show()
+    }
+
+    private fun askAi(prompt: String) {
+        val key = prefs.getString("api_key", "")?.trim().orEmpty()
+        val endpoint = prefs.getString("endpoint", "https://api.openai.com/v1/chat/completions")?.trim().orEmpty()
+        val model = prefs.getString("model", "gpt-4o-mini")?.trim().orEmpty()
+        if (key.isEmpty()) {
+            reply("برای پاسخ‌های هوشمند آنلاین، از دکمهٔ «اتصال AI» یک سرویس سازگار و کلید API تنظیم کن. فرمان‌های باز کردن برنامه و جست‌وجو بدون کلید هم کار می‌کنن.", false)
+            return
+        }
+        Thread {
+            try {
+                val messages = JSONArray()
+                    .put(JSONObject().put("role", "system").put("content", "You are AEZ NEXUS, a concise Persian Android assistant. Explain limitations honestly. Never claim you performed device actions unless the app did them."))
+                    .put(JSONObject().put("role", "user").put("content", prompt))
+                val body = JSONObject().put("model", model).put("messages", messages).toString()
+                    .toRequestBody("application/json; charset=utf-8".toMediaType())
+                val request = Request.Builder().url(endpoint).header("Authorization", "Bearer $key").post(body).build()
+                http.newCall(request).execute().use { response ->
+                    val responseText = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
+                    val answer = JSONObject(responseText).getJSONArray("choices").getJSONObject(0)
+                        .getJSONObject("message").getString("content")
+                    runOnUiThread { reply(answer) }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { reply("اتصال به مغز AI ناموفق بود: ${e.message ?: "خطای نامشخص"}", false) }
+            }
+        }.start()
+    }
+
+    override fun onInit(statusCode: Int) {
+        if (statusCode == TextToSpeech.SUCCESS) {
+            val result = tts?.setLanguage(Locale("fa", "IR")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) tts?.setLanguage(Locale.US)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 71 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startVoice()
+    }
+
+    override fun onDestroy() {
+        speech?.destroy(); tts?.stop(); tts?.shutdown()
+        http.dispatcher.executorService.shutdown()
+        super.onDestroy()
+    }
+}
