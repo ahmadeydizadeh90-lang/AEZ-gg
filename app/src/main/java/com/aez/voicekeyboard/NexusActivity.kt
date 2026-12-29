@@ -434,14 +434,14 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         }
         if (actions.length() > 6) { reply("طرح بیش از ۶ مرحله داشت و برای ایمنی اجرا نشد.", false); return }
         val allowed = setOf("open_app", "search_web", "open_settings", "back", "home", "notifications", "quick_settings",
-            "device_info", "current_time", "save_note", "list_notes", "recent_activity")
+            "device_info", "current_time", "save_note", "list_notes", "recent_activity", "search_assets", "download_asset", "share_last_download")
         val plan = mutableListOf<Pair<String, String>>()
         for (i in 0 until actions.length()) {
             val item = actions.optJSONObject(i)
             if (item == null) { reply("ساختار طرح نامعتبر بود؛ هیچ اقدامی انجام نشد.", false); return }
             val type = item.optString("type")
             val value = item.optString("value")
-            if (type !in allowed || (type in setOf("open_app", "search_web", "save_note") && value.isBlank())) {
+            if (type !in allowed || (type in setOf("open_app", "search_web", "save_note", "search_assets", "download_asset") && value.isBlank())) {
                 reply("یکی از مراحل پشتیبانی نمی‌شود؛ هیچ اقدامی انجام نشد.", false); return
             }
             plan.add(type to value)
@@ -468,6 +468,9 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         "save_note" -> "ذخیرهٔ یادداشت در حافظهٔ خصوصی"
         "list_notes" -> "خواندن یادداشت‌های ذخیره‌شده"
         "recent_activity" -> "مرور سابقهٔ فعالیت"
+        "search_assets" -> "جست‌وجوی مدل سه‌بعدی: $value"
+        "download_asset" -> "دانلود فایل مدل سه‌بعدی از نتیجهٔ پیدا‌شده"
+        "share_last_download" -> "باز کردن منوی اشتراک‌گذاری فایل دانلودشده"
         else -> "اقدام ناشناخته"
     }
 
