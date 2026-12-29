@@ -87,6 +87,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         val extra = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         extra.addView(chip("دکمه شناور") { toggleBubble() }, LinearLayout.LayoutParams(0, -2, 1f))
         extra.addView(chip("بیدارباش صوتی") { toggleWakeWord() }, LinearLayout.LayoutParams(0, -2, 1f))
+        extra.addView(chip("مجوز کنترل محدود") { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(extra)
 
         val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 10, 0, 0) }
@@ -158,6 +159,10 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
                 searchWeb(extractQuery(command))
             normalized.contains("باز کن") || normalized.startsWith("open ") ->
                 openApp(extractAppName(command))
+            normalized.contains("بازگشت") || normalized == "برگرد" -> performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK, "بازگشت")
+            normalized.contains("خانه") || normalized.contains("صفحه اصلی") -> performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME, "رفتن به صفحهٔ اصلی")
+            normalized.contains("اعلان") -> performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS, "پنل اعلان‌ها")
+            normalized.contains("تنظیمات سریع") -> performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS, "تنظیمات سریع")
             normalized.contains("تنظیمات") && (normalized.contains("گوشی") || normalized.contains("اندروید")) ->
                 openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "تنظیمات")
             else -> askAi(command)
@@ -240,6 +245,17 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
 
+
+
+    private fun performPhoneAction(action: Int, label: String) {
+        val service = NexusAccessibilityService.instance
+        if (service == null) {
+            reply("برای این فرمان، دکمهٔ «مجوز کنترل محدود» را بزن و سرویس AEZ NEXUS را خودت در تنظیمات دسترس‌پذیری فعال کن.", false)
+            return
+        }
+        val done = service.performGlobalAction(action)
+        reply(if (done) "$label انجام شد." else "اندروید این فرمان را نپذیرفت.", false)
+    }
 
     private fun toggleBubble() {
         if (!android.provider.Settings.canDrawOverlays(this)) {
@@ -384,6 +400,8 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 71 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startVoice()
+        if (requestCode == 72 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) toggleWakeWord()
+        if (requestCode == 73 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) toggleWakeWord()
     }
 
     override fun onDestroy() {
