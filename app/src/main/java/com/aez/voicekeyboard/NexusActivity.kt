@@ -149,6 +149,27 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         rememberMessage("user", command)
         status.text = "● در حال بررسی فرمان..."; status.setTextColor(0xFFFFC46B.toInt())
         val normalized = command.lowercase(Locale.ROOT)
+        val sequence = command.split(Regex("\\s+(?:و بعد|بعدش|سپس)\\s+")).map { it.trim() }.filter { it.isNotBlank() }
+        if (sequence.size > 1) {
+            val safeSteps = sequence.all { step ->
+                val s = step.lowercase(Locale.ROOT)
+                s.contains("باز کن") || s.startsWith("open ") || s.contains("جست‌وجو") ||
+                    s.contains("جستجو") || s.contains("بازگشت") || s.contains("برگرد") ||
+                    s.contains("صفحه اصلی") || s.contains("خانه") || s.contains("اعلان") ||
+                    s.contains("تنظیمات سریع") || s.contains("تنظیمات گوشی")
+            }
+            if (safeSteps) {
+                AlertDialog.Builder(this).setTitle("اجرای چندمرحله‌ای")
+                    .setMessage(sequence.mapIndexed { i, step -> "${i + 1}. $step" }.joinToString("\\n") +
+                        "\\n\\nاین فرمان‌ها به‌ترتیب اجرا شوند؟")
+                    .setPositiveButton("اجرا") { _, _ ->
+                        sequence.forEachIndexed { index, step ->
+                            android.os.Handler(mainLooper).postDelayed({ runCommand(step) }, index * 700L)
+                        }
+                    }.setNegativeButton("لغو", null).show()
+                return
+            }
+        }
         when {
             normalized in listOf("سلام", "درود", "hello", "hi") -> reply("سلام! آماده‌ام. چه کاری انجام بدم؟")
             normalized.contains("ساعت") || normalized.contains("زمان") ->
@@ -294,7 +315,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         try {
-            startForegroundService(Intent(this, WakeWordService::class.java))
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(Intent(this, WakeWordService::class.java))\n            else startService(Intent(this, WakeWordService::class.java))
             runtime.edit().putBoolean("wake_enabled", true).apply()
             reply("گوش‌به‌فرمان فعال شد. عبارت «سلام نکسوس» را بگو. اعلان و نشانگر میکروفون اندروید روشن می‌ماند.", false)
         } catch (_: Exception) { reply("اندروید اجازهٔ شروع سرویس صوتی را نداد. برنامه را در پیش‌زمینه باز نگه دار و دوباره امتحان کن.", false) }
