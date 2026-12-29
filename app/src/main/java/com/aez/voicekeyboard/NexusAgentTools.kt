@@ -26,7 +26,7 @@ class NexusAgentTools(private val context: Context) {
         val clean = note.trim()
         if (clean.isBlank()) return "یادداشت خالی بود و ذخیره نشد."
         if (clean.length > 4000) return "یادداشت بیش از ۴۰۰۰ نویسه است؛ کوتاه‌ترش کن."
-        notesFile.appendText("\n\n[").append(currentTime()).append("]\n").append(clean)
+        notesFile.appendText("\n\n[" + currentTime() + "]\n" + clean, Charsets.UTF_8)
         record("note_saved", clean.take(160))
         return "یادداشت در حافظهٔ خصوصی NEXUS ذخیره شد."
     }
