@@ -51,13 +51,15 @@ class NexusAssetTools(private val context: Context) {
         }
     }
 
-    private fun resolveSearchUrl(raw: String): String? = try {
-        val parsed = URI(raw)
-        if (parsed.host?.contains("duckduckgo.com") == true) {
-            val target = Uri.parse(raw).getQueryParameter("uddg") ?: return null
-            URI(target).toASCIIString()
-        } else parsed.toASCIIString()
-    } catch (_: Exception) { null }
+    private fun resolveSearchUrl(raw: String): String? {
+        return try {
+            val parsed = URI(raw)
+            if (parsed.host?.contains("duckduckgo.com") == true) {
+                val target = Uri.parse(raw).getQueryParameter("uddg")
+                if (target.isNullOrBlank()) null else URI(target).toASCIIString()
+            } else parsed.toASCIIString()
+        } catch (_: Exception) { null }
+    }
 
     @Synchronized
     fun downloadAsset(rawUrl: String): String {
