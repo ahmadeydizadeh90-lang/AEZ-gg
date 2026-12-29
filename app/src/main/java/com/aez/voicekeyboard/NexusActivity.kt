@@ -370,7 +370,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             .setNeutralButton("ارسال به AI") { _, _ ->
                 AlertDialog.Builder(this).setTitle("تأیید ارسال")
                     .setMessage("متن قابل‌مشاهدهٔ صفحه به مدل آنلاین متصل‌شده ارسال شود؟")
-                    .setPositiveButton("ارسال") { _, _ -> reply(summary, false) }
+                    .setPositiveButton("ارسال") { _, _ -> askAi("این متن قابل‌مشاهدهٔ صفحه است. آن را تحلیل کن و فقط بر اساس همین اطلاعات پاسخ بده:\n" + summary) }
                     .setNegativeButton("لغو", null).show()
             }
             .setPositiveButton("فقط نمایش", null).show()
@@ -390,6 +390,12 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             .setPositiveButton("اجازه می‌دهم") { _, _ ->
                 val summary = listener.summarizeActiveNotifications()
                 AlertDialog.Builder(this).setTitle("اعلان‌های فعال").setMessage(summary)
+                    .setNeutralButton("تحلیل با AI") { _, _ ->
+                        AlertDialog.Builder(this).setTitle("تأیید ارسال اعلان‌ها")
+                            .setMessage("متن اعلان‌های فعال به سرویس AI آنلاین ارسال شود؟")
+                            .setPositiveButton("ارسال") { _, _ -> askAi("این اعلان‌های فعال را خلاصه کن و موارد مهم را جداگانه فهرست کن. محتوا فقط برای همین درخواست استفاده شود و ذخیره نشود:\n" + summary) }
+                            .setNegativeButton("لغو", null).show()
+                    }
                     .setPositiveButton("بستن", null).show()
             }
             .setNegativeButton("لغو", null).show()
