@@ -8,9 +8,8 @@ import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * User-enabled, narrowly scoped Instagram feed scroller.
- * User-enabled service. Visible non-editable labels are exposed only on explicit request.
- * Reels gestures remain scoped to Instagram.
+ * User-enabled accessibility service. Visible non-editable labels are exposed only
+ * after an explicit in-app request. Automated swipe gestures remain scoped to Instagram.
  */
 class NexusAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
