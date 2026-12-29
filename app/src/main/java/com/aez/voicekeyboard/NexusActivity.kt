@@ -201,26 +201,17 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
                 openApp(extractAppName(command))
             normalized.contains("بازگشت") || normalized == "برگرد" -> performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK, "بازگشت")
             normalized.contains("خانه") || normalized.contains("صفحه اصلی") -> performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME, "رفتن به صفحهٔ اصلی")
+            normalized.contains("mission control") || normalized.contains("مرکز فرماندهی") -> showMissionControl()
+            normalized.contains("بینایی صفحه") || normalized.contains("متن صفحه") || normalized.contains("صفحه الان") -> showScreenContext()
+            normalized.contains("خلاصه اعلان") || normalized.contains("اعلان‌های من") -> showNotificationSummary()
+            normalized.contains("فایل‌های برنامه") || normalized.contains("مدیریت فایل") -> showPrivateFiles()
+            normalized.contains("سلامت گوشی") || normalized.contains("وضعیت گوشی") -> reply(agentTools.deviceHealth(), false)
+            normalized.startsWith("تحقیق کن") || normalized.startsWith("research ") ->
+                researchWeb(command.replaceFirst(Regex("(?i)^(تحقیق کن|research)\\s*"), ""))
+            normalized.contains("توقف عملیات") || normalized.contains("لغو مأموریت") -> cancelMission()
             normalized.contains("اعلان") -> performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS, "پنل اعلان‌ها")
             normalized.contains("تنظیمات سریع") -> performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS, "تنظیمات سریع")
-            normalized.contains("توقف اسکرول") || normalized.contains("اسکرول رو متوقف") ->
-                stopSmartScroll()
-            normalized.contains("mission control") || normalized.contains("مرکز فرماندهی") -> showMissionControl()
-            normalized.contains("بینایی صفحه") || normalized.contains("متن صفحه") || normalized.contains("صفحه الان") -> showScreenContext()
-            normalized.contains("خلاصه اعلان") || normalized.contains("اعلان‌های من") -> showNotificationSummary()
-            normalized.contains("فایل‌های برنامه") || normalized.contains("مدیریت فایل") -> showPrivateFiles()
-            normalized.contains("سلامت گوشی") || normalized.contains("وضعیت گوشی") -> reply(agentTools.deviceHealth(), false)
-            normalized.startsWith("تحقیق کن") || normalized.startsWith("research ") ->
-                researchWeb(command.replaceFirst(Regex("(?i)^(تحقیق کن|research)\\s*"), ""))
-            normalized.contains("توقف عملیات") || normalized.contains("لغو مأموریت") -> cancelMission()
-            normalized.contains("mission control") || normalized.contains("مرکز فرماندهی") -> showMissionControl()
-            normalized.contains("بینایی صفحه") || normalized.contains("متن صفحه") || normalized.contains("صفحه الان") -> showScreenContext()
-            normalized.contains("خلاصه اعلان") || normalized.contains("اعلان‌های من") -> showNotificationSummary()
-            normalized.contains("فایل‌های برنامه") || normalized.contains("مدیریت فایل") -> showPrivateFiles()
-            normalized.contains("سلامت گوشی") || normalized.contains("وضعیت گوشی") -> reply(agentTools.deviceHealth(), false)
-            normalized.startsWith("تحقیق کن") || normalized.startsWith("research ") ->
-                researchWeb(command.replaceFirst(Regex("(?i)^(تحقیق کن|research)\\s*"), ""))
-            normalized.contains("توقف عملیات") || normalized.contains("لغو مأموریت") -> cancelMission()
+            normalized.contains("توقف اسکرول") || normalized.contains("اسکرول رو متوقف") -> stopSmartScroll()
             normalized.contains("اسکرول خودکار") || normalized.contains("اسکرول ریلز") ->
                 confirmSmartScroll(15)
             normalized.contains("تنظیمات") && (normalized.contains("گوشی") || normalized.contains("اندروید")) ->
@@ -634,7 +625,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val (type, value) = plan[index]
         if (type == "search_assets" || type == "download_asset" || type == "research_web") {
-            status.text = if (type == "search_assets") "Searching assets..." else "Downloading file..."
+            status.text = when (type) { "search_assets" -> "Searching assets..."; "download_asset" -> "Downloading file..."; else -> "Researching web..." }
             Thread {
                 val result = try {
                     when (type) {
@@ -643,7 +634,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
                         else -> agentTools.webResearch(value)
                     }
                 } catch (e: Exception) {
-                    "Asset operation failed: " + (e.message ?: "unknown error")
+                    "Tool operation failed: " + (e.message ?: "unknown error")
                 }
                 runOnUiThread {
                     reply(result, false)
