@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>
         <intent>
@@ -5,6 +6,7 @@
         </intent>
     </queries>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-feature android:name="android.software.input_methods" android:required="false"/>
     <application android:allowBackup="false" android:label="AEZ Voice Keyboard"
         android:theme="@android:style/Theme.Material.NoActionBar" android:supportsRtl="true">
