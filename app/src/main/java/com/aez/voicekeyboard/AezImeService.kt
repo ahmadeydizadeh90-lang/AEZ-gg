@@ -69,7 +69,7 @@ class AezImeService : InputMethodService() {
                 override fun onEndOfSpeech() { status.text = "در حال تبدیل صدا به متن..." }
                 override fun onError(error: Int) {
                     listening = false; micButton.text = "🎙  شروع تایپ صوتی"
-                    status.text = "خطا در تشخیص صدا؛ دوباره امتحان کن"
+                    status.text = when (error) {\n                        SpeechRecognizer.ERROR_AUDIO -> "خطای میکروفون؛ مجوز و ورودی صدا را بررسی کن"\n                        SpeechRecognizer.ERROR_CLIENT -> "خطای سرویس تشخیص گفتار؛ سرویس گفتار گوشی را بررسی کن"\n                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "مجوز میکروفون داده نشده؛ برنامه AEZ را باز کن و مجوز بده"\n                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "اتصال یا سرویس تشخیص گفتار در دسترس نیست"\n                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "زبان فارسی در سرویس گفتار نصب یا پشتیبانی نمی‌شود"\n                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "صدایی تشخیص داده نشد؛ نزدیک‌تر صحبت کن و دوباره بزن"\n                        else -> "خطای تشخیص گفتار کد $error"\n                    }
                 }
                 override fun onResults(results: Bundle?) {
                     val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
@@ -87,7 +87,7 @@ class AezImeService : InputMethodService() {
         }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")\n            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "fa-IR")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
