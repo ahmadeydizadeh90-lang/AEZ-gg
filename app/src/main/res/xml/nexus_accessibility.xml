@@ -3,7 +3,6 @@
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:notificationTimeout="100"
-    android:packageNames="com.instagram.android"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"
     android:description="@string/nexus_accessibility_description" />
