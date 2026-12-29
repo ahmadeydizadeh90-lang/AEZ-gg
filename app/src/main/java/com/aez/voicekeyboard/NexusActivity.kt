@@ -55,89 +55,113 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 18, 18, 12)
+            setPadding(16, 10, 16, 10)
             setBackgroundColor(0xFF0B0D12.toInt())
         }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4, 8, 4, 14) }
-        val brand = TextView(this).apply {
-            text = "AEZ  NEXUS"
-            textSize = 28f
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(4, 8, 4, 12)
+        }
+        val brandBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brandBox.addView(TextView(this).apply {
+            text = "AEZ NEXUS"; textSize = 23f
             setTextColor(0xFFFF414B.toInt())
-            gravity = Gravity.CENTER
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-        }
-        val subtitle = TextView(this).apply {
-            text = "AUTONOMOUS ANDROID ASSISTANT"
-            textSize = 10f
-            letterSpacing = 0.18f
-            setTextColor(0xFF9AA3B2.toInt())
-            gravity = Gravity.CENTER
-        }
+        })
         status = TextView(this).apply {
-            text = "● آماده به کار"
-            textSize = 12f
+            text = "● آمادهٔ گفت‌وگو"; textSize = 11f
             setTextColor(0xFF63D6A0.toInt())
-            gravity = Gravity.CENTER
-            setPadding(4, 10, 4, 4)
         }
-        header.addView(brand); header.addView(subtitle); header.addView(status)
+        brandBox.addView(status)
+        header.addView(brandBox, LinearLayout.LayoutParams(0, -2, 1f))
+        val menuButton = actionButton("⋮") { }
+        menuButton.setOnClickListener { showToolsMenu(menuButton) }
+        header.addView(menuButton, LinearLayout.LayoutParams(48, 48))
         root.addView(header)
 
         scrollView = ScrollView(this).apply { isFillViewport = true }
-        transcript = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(2, 8, 2, 8) }
+        transcript = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(2, 8, 2, 12)
+        }
         scrollView.addView(transcript)
         root.addView(scrollView, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        quick.addView(chip("تنظیمات") { runCommand("تنظیمات گوشی را باز کن") }, LinearLayout.LayoutParams(0, -2, 1f))
-        quick.addView(chip("جست‌وجو") { input.setText("جست‌وجو کن "); input.setSelection(input.text.length) }, LinearLayout.LayoutParams(0, -2, 1f))
-        quick.addView(chip("اتصال AI") { showAiSettings() }, LinearLayout.LayoutParams(0, -2, 1f))
-        quick.addView(chip("گفت‌وگوی جدید") { clearConversation() }, LinearLayout.LayoutParams(0, -2, 1f))
-        root.addView(quick)
-        val extra = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        extra.addView(chip("دکمه شناور") { toggleBubble() }, LinearLayout.LayoutParams(0, -2, 1f))
-        extra.addView(chip("بیدارباش صوتی") { toggleWakeWord() }, LinearLayout.LayoutParams(0, -2, 1f))
-        extra.addView(chip("مجوز کنترل محدود") { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, LinearLayout.LayoutParams(0, -2, 1f))
-        root.addView(extra)
-        val toolsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        toolsRow.addView(chip("Mission Control") { showMissionControl() }, LinearLayout.LayoutParams(0, -2, 1f))
-        toolsRow.addView(chip("بینایی صفحه") { showScreenContext() }, LinearLayout.LayoutParams(0, -2, 1f))
-        toolsRow.addView(chip("اعلان‌ها") { showNotificationSummary() }, LinearLayout.LayoutParams(0, -2, 1f))
-        toolsRow.addView(chip("فایل‌ها") { showPrivateFiles() }, LinearLayout.LayoutParams(0, -2, 1f))
-
-        toolsRow.addView(chip("حافظه") { showMemoryCenter() }, LinearLayout.LayoutParams(0, -2, 1f))
-        root.addView(toolsRow)
-        val voiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        voiceRow.addView(chip("گفت‌وگوی زنده") { toggleVoiceConversation() }, LinearLayout.LayoutParams(0, -2, 1f))
-        voiceRow.addView(chip("کدنویسی با AI") { input.setText("مثل یک برنامه‌نویس حرفه‌ای کمکم کن: "); input.setSelection(input.text.length) }, LinearLayout.LayoutParams(0, -2, 1f))
-        root.addView(voiceRow)
-        val intelRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        intelRow.addView(chip("هوش دستگاه") { showDeviceIntelligence() }, LinearLayout.LayoutParams(0, -2, 1f))
-        intelRow.addView(chip("تحقیق وب") { input.setText("تحقیق کن "); input.setSelection(input.text.length) }, LinearLayout.LayoutParams(0, -2, 1f))
-        intelRow.addView(chip("راهنمای مجوزها") { showPermissionDashboard() }, LinearLayout.LayoutParams(0, -2, 1f))
-        root.addView(intelRow)
-
-        val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 10, 0, 0) }
+        val composer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 8, 0, 4)
+        }
         input = EditText(this).apply {
-            hint = "به NEXUS فرمان بده..."
-            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF7C8492.toInt())
-            textSize = 15f; maxLines = 3; setPadding(14, 12, 14, 12)
+            hint = "پیامت رو بنویس یا صحبت کن..."
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF8992A2.toInt())
+            textSize = 15f
+            maxLines = 4
+            minLines = 1
+            setPadding(16, 12, 16, 12)
             setBackgroundColor(0xFF1B202B.toInt())
         }
         composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
-        composer.addView(actionButton("🎙") { startVoice() }, LinearLayout.LayoutParams(52, 50).apply { leftMargin = 6 })
-        composer.addView(actionButton("➤") {
+        val mic = actionButton("🎙") { toggleVoiceConversation() }
+        composer.addView(mic, LinearLayout.LayoutParams(54, 54).apply { leftMargin = 6 })
+        val send = actionButton("➤") {
             val text = input.text.toString().trim()
             if (text.isNotEmpty()) { input.setText(""); runCommand(text) }
-        }, LinearLayout.LayoutParams(52, 50).apply { leftMargin = 6 })
-        root.addView(composer)
-
-        val footer = TextView(this).apply {
-            text = "کارهای حساس مثل ارسال پیام یا حذف اطلاعات فقط با تأیید کاربر انجام می‌شوند."
-            textSize = 10f; setTextColor(0xFF727B89.toInt()); gravity = Gravity.CENTER; setPadding(4, 10, 4, 0)
         }
-        root.addView(footer)
+        composer.addView(send, LinearLayout.LayoutParams(50, 54).apply { leftMargin = 4 })
+        root.addView(composer)
+        TextView(this).apply {
+            text = "برای مکالمهٔ پیوسته، میکروفون را روشن کن. برای توقف دوباره بزن."
+            textSize = 10f
+            setTextColor(0xFF727B89.toInt())
+            gravity = Gravity.CENTER
+            setPadding(4, 5, 4, 0)
+        }.also { root.addView(it) }
         setContentView(root)
+    }
+
+    private fun showToolsMenu(anchor: android.view.View) {
+        val menu = PopupMenu(this, anchor)
+        menu.menu.add(0, 1, 1, "اتصال هوش مصنوعی")
+        menu.menu.add(0, 2, 2, "گفت‌وگوی جدید")
+        menu.menu.add(0, 3, 3, "ابزارها و قابلیت‌ها")
+        menu.menu.add(0, 4, 4, "تنظیمات کنترل و مجوزها")
+        menu.menu.add(0, 5, 5, "دکمهٔ شناور")
+        menu.menu.add(0, 6, 6, "بیدارباش صوتی")
+        menu.setOnMenuItemClickListener {
+            when (it.itemId) {
+                1 -> showAiSettings()
+                2 -> clearConversation()
+                3 -> showFeatureMenu()
+                4 -> showPermissionDashboard()
+                5 -> toggleBubble()
+                6 -> toggleWakeWord()
+            }
+            true
+        }
+        menu.show()
+    }
+
+    private fun showFeatureMenu() {
+        val labels = arrayOf(
+            "Mission Control", "بینایی صفحه", "خلاصه‌سازی اعلان‌ها",
+            "مدیریت فایل‌ها", "حافظه", "هوش دستگاه", "تحقیق وب", "راهنمای مجوزها"
+        )
+        AlertDialog.Builder(this).setTitle("ابزارهای NEXUS")
+            .setItems(labels) { _, which ->
+                when (which) {
+                    0 -> showMissionControl()
+                    1 -> showScreenContext()
+                    2 -> showNotificationSummary()
+                    3 -> showPrivateFiles()
+                    4 -> showMemoryCenter()
+                    5 -> showDeviceIntelligence()
+                    6 -> { input.setText("تحقیق کن "); input.setSelection(input.text.length) }
+                    7 -> showPermissionDashboard()
+                }
+            }.show()
     }
 
     private fun chip(label: String, action: () -> Unit): Button =
@@ -166,7 +190,11 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         addMessage("NEXUS", message)
         rememberMessage("assistant", message)
         status.text = "● آماده به کار"; status.setTextColor(0xFF63D6A0.toInt())
-        if (speak) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "nexus_reply")
+        if (speak && tts != null) {
+            tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "nexus_reply")
+        } else if (voiceConversationEnabled) {
+            android.os.Handler(mainLooper).postDelayed({ if (voiceConversationEnabled) startVoice() }, 500L)
+        }
     }
 
     private fun runCommand(raw: String) {
@@ -290,7 +318,15 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { status.text = "● در حال تشخیص..." }
-            override fun onError(error: Int) { status.text = "● تشخیص گفتار ناموفق بود"; status.setTextColor(0xFFFF9B65.toInt()) }
+            override fun onError(error: Int) {
+                if (voiceConversationEnabled) {
+                    status.text = "● دوباره گوش می‌دهم..."
+                    android.os.Handler(mainLooper).postDelayed({ if (voiceConversationEnabled) startVoice() }, 700L)
+                } else {
+                    status.text = "● تشخیص گفتار ناموفق بود"
+                    status.setTextColor(0xFFFF9B65.toInt())
+                }
+            }
             override fun onResults(results: Bundle?) {
                 val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 val spoken = words?.firstOrNull().orEmpty()
@@ -349,11 +385,15 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     private fun toggleVoiceConversation() {
         voiceConversationEnabled = !voiceConversationEnabled
         if (voiceConversationEnabled) {
-            reply("حالت گفت‌وگوی زنده روشن شد. بعد از هر پاسخ دوباره گوش می‌دهم. برای خروج همین دکمه را بزن.", false)
+            status.text = "● گوش‌به‌فرمان..."
+            status.setTextColor(0xFF63D6A0.toInt())
             startVoice()
         } else {
-            speech?.stopListening(); speech?.cancel(); tts?.stop()
-            reply("حالت گفت‌وگوی زنده خاموش شد.", false)
+            speech?.stopListening()
+            speech?.cancel()
+            tts?.stop()
+            status.text = "● آمادهٔ گفت‌وگو"
+            status.setTextColor(0xFF63D6A0.toInt())
         }
     }
 
