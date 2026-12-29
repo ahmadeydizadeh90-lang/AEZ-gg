@@ -11,6 +11,10 @@
     </queries>
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.software.input_methods" android:required="false" />
 
@@ -21,6 +25,8 @@
         android:roundIcon="@drawable/ic_nexus_profile"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:supportsRtl="true">
+        <service android:name=".WakeWordService" android:exported="false" android:foregroundServiceType="microphone" />
+        <service android:name=".NexusBubbleService" android:exported="false" />
         <activity
             android:name=".NexusActivity"
             android:exported="true">
