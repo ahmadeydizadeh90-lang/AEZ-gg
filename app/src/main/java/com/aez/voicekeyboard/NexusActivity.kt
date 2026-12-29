@@ -364,7 +364,16 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
                 .setNegativeButton("لغو", null).show()
             return
         }
-        reply(service.visibleScreenSummary(), false)
+        val summary = service.visibleScreenSummary()
+        AlertDialog.Builder(this).setTitle("متن قابل‌مشاهدهٔ صفحه")
+            .setMessage(summary)
+            .setNeutralButton("ارسال به AI") { _, _ ->
+                AlertDialog.Builder(this).setTitle("تأیید ارسال")
+                    .setMessage("متن قابل‌مشاهدهٔ صفحه به مدل آنلاین متصل‌شده ارسال شود؟")
+                    .setPositiveButton("ارسال") { _, _ -> reply(summary, false) }
+                    .setNegativeButton("لغو", null).show()
+            }
+            .setPositiveButton("فقط نمایش", null).show()
     }
 
     private fun showNotificationSummary() {
@@ -378,7 +387,11 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         }
         AlertDialog.Builder(this).setTitle("خلاصه‌سازی اعلان‌ها")
             .setMessage("عنوان و متن اعلان‌های فعال برای خلاصه‌سازی خوانده شود؟ این اطلاعات در حافظهٔ NEXUS ذخیره نمی‌شود.")
-            .setPositiveButton("اجازه می‌دهم") { _, _ -> reply(listener.summarizeActiveNotifications(), false) }
+            .setPositiveButton("اجازه می‌دهم") { _, _ ->
+                val summary = listener.summarizeActiveNotifications()
+                AlertDialog.Builder(this).setTitle("اعلان‌های فعال").setMessage(summary)
+                    .setPositiveButton("بستن", null).show()
+            }
             .setNegativeButton("لغو", null).show()
     }
 
