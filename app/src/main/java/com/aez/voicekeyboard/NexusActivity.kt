@@ -68,35 +68,57 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(16, 10, 16, 10)
-            setBackgroundColor(0xFF0B0D12.toInt())
+            setPadding(14, 8, 14, 8)
+            setBackgroundColor(0xFF090B10.toInt())
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(4, 8, 4, 12)
+            setPadding(4, 8, 4, 10)
         }
-        val brandBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brandBox.addView(TextView(this).apply {
-            text = "AEZ NEXUS"; textSize = 23f
-            setTextColor(0xFFFF414B.toInt())
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brand.addView(TextView(this).apply {
+            text = "AEZ NEXUS"
+            textSize = 25f
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+            setTextColor(0xFFFF4652.toInt())
         })
         status = TextView(this).apply {
-            text = "● آمادهٔ گفت‌وگو"; textSize = 11f
-            setTextColor(0xFF63D6A0.toInt())
+            textSize = 11f
+            text = if (prefs.getString("api_key", "").isNullOrBlank()) "● مغز هوش مصنوعی متصل نیست" else "● آمادهٔ گفت‌وگو"
+            setTextColor(if (prefs.getString("api_key", "").isNullOrBlank()) 0xFFFFB45C.toInt() else 0xFF62D6A0.toInt())
         }
-        brandBox.addView(status)
-        header.addView(brandBox, LinearLayout.LayoutParams(0, -2, 1f))
+        brand.addView(status)
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        val connect = actionButton("اتصال AI") { showAiSettings() }
+        styleButton(connect, true)
+        header.addView(connect, LinearLayout.LayoutParams(-2, 44).apply { leftMargin = 6 })
         val menuButton = actionButton("⋮") { }
+        styleButton(menuButton, false)
         menuButton.setOnClickListener { showToolsMenu(menuButton) }
-        header.addView(menuButton, LinearLayout.LayoutParams(48, 48))
+        header.addView(menuButton, LinearLayout.LayoutParams(44, 44))
         root.addView(header)
 
-        scrollView = ScrollView(this).apply { isFillViewport = true }
+        if (prefs.getString("api_key", "").isNullOrBlank()) {
+            val connectHint = TextView(this).apply {
+                text = "برای پاسخ‌های واقعی و مکالمهٔ هوشمند، اتصال AI را تنظیم کن."
+                textSize = 12f
+                setTextColor(0xFFFFC078.toInt())
+                setPadding(13, 10, 13, 10)
+                background = roundedBackground(0xFF251B1B.toInt(), 12)
+                setOnClickListener { showAiSettings() }
+            }
+            root.addView(connectHint, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 8 })
+        }
+
+        scrollView = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(0, 4, 0, 6)
+        }
         transcript = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(2, 8, 2, 12)
+            setPadding(0, 4, 0, 10)
         }
         scrollView.addView(transcript)
         root.addView(scrollView, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -104,35 +126,97 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         val composer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 8, 0, 4)
+            setPadding(0, 8, 0, 2)
         }
         input = EditText(this).apply {
-            hint = "پیامت رو بنویس یا صحبت کن..."
-            setTextColor(0xFFFFFFFF.toInt())
-            setHintTextColor(0xFF8992A2.toInt())
-            textSize = 15f
+            hint = "پیامت رو بنویس..."
+            setTextColor(0xFFF5F6FA.toInt())
+            setHintTextColor(0xFF858D9C.toInt())
+            textSize = 16f
             maxLines = 4
             minLines = 1
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
             setPadding(16, 12, 16, 12)
-            setBackgroundColor(0xFF1B202B.toInt())
+            background = roundedBackground(0xFF1A1F2A.toInt(), 18)
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) {
+                    sendCurrentMessage()
+                    true
+                } else false
+            }
         }
         composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
         val mic = actionButton("🎙") { toggleVoiceConversation() }
-        composer.addView(mic, LinearLayout.LayoutParams(54, 54).apply { leftMargin = 6 })
-        val send = actionButton("➤") {
-            val text = input.text.toString().trim()
-            if (text.isNotEmpty()) { input.setText(""); runCommand(text) }
-        }
-        composer.addView(send, LinearLayout.LayoutParams(50, 54).apply { leftMargin = 4 })
+        styleButton(mic, false)
+        composer.addView(mic, LinearLayout.LayoutParams(52, 52).apply { leftMargin = 6 })
+        val send = actionButton("➤") { sendCurrentMessage() }
+        styleButton(send, true)
+        composer.addView(send, LinearLayout.LayoutParams(52, 52).apply { leftMargin = 5 })
         root.addView(composer)
+
         TextView(this).apply {
-            text = "برای مکالمهٔ پیوسته، میکروفون را روشن کن. برای توقف دوباره بزن."
+            text = "میکروفون: شروع/توقف مکالمهٔ صوتی  •  منو: ابزارها و تنظیمات"
             textSize = 10f
-            setTextColor(0xFF727B89.toInt())
+            setTextColor(0xFF788190.toInt())
             gravity = Gravity.CENTER
-            setPadding(4, 5, 4, 0)
+            setPadding(4, 5, 4, 2)
         }.also { root.addView(it) }
         setContentView(root)
+    }
+
+    private fun roundedBackground(color: Int, radiusDp: Int): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radiusDp * resources.displayMetrics.density
+        }
+
+    private fun styleButton(button: Button, primary: Boolean) {
+        button.isAllCaps = false
+        button.textSize = 14f
+        button.setTextColor(0xFFFFFFFF.toInt())
+        button.background = roundedBackground(if (primary) 0xFFB91F32.toInt() else 0xFF202633.toInt(), 16)
+        button.minHeight = 0
+        button.minimumHeight = 0
+        button.minWidth = 0
+        button.minimumWidth = 0
+        button.setPadding(12, 4, 12, 4)
+    }
+
+    private fun sendCurrentMessage() {
+        val message = input.text.toString().trim()
+        if (message.isEmpty()) return
+        input.setText("")
+        runCommand(message)
+    }
+
+    private fun addMessage(who: String, message: String) {
+        val isUser = who == "YOU"
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = if (isUser) Gravity.END else Gravity.START
+            setPadding(2, 2, 2, 7)
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(15, 11, 15, 12)
+            background = roundedBackground(if (isUser) 0xFF4A1722.toInt() else 0xFF191F2B.toInt(), 18)
+        }
+        card.addView(TextView(this).apply {
+            text = if (isUser) "شما" else "NEXUS"
+            textSize = 10f
+            setTextColor(if (isUser) 0xFFFFA0A8.toInt() else 0xFFFF6975.toInt())
+        })
+        card.addView(TextView(this).apply {
+            text = message
+            textSize = 16f
+            setTextColor(0xFFF3F5F8.toInt())
+            setLineSpacing(3f, 1.05f)
+            setPadding(0, 5, 0, 0)
+            textDirection = android.view.View.TEXT_DIRECTION_FIRST_STRONG
+        })
+        wrap.addView(card, LinearLayout.LayoutParams(-1, -2))
+        transcript.addView(wrap, LinearLayout.LayoutParams(-1, -2))
+        scrollView.post { scrollView.fullScroll(ScrollView.FOCUS_DOWN) }
     }
 
     private fun showToolsMenu(anchor: android.view.View) {
@@ -178,26 +262,11 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun chip(label: String, action: () -> Unit): Button =
-        Button(this).apply { text = label; textSize = 10f; isAllCaps = false; setTextColor(0xFFFF8B91.toInt()); setOnClickListener { action() } }
+        actionButton(label, action).apply { textSize = 11f }
 
     private fun actionButton(label: String, action: () -> Unit): Button =
         Button(this).apply { text = label; textSize = 18f; isAllCaps = false; setOnClickListener { action() } }
 
-    private fun addMessage(who: String, message: String) {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(14, 10, 14, 10)
-            setBackgroundColor(if (who == "NEXUS") 0xFF191E29.toInt() else 0xFF25202A.toInt())
-        }
-        card.addView(TextView(this).apply {
-            text = who; textSize = 10f
-            setTextColor(if (who == "NEXUS") 0xFFFF6971.toInt() else 0xFFB7C0CF.toInt())
-        })
-        card.addView(TextView(this).apply {
-            text = message; textSize = 14f; setTextColor(0xFFF2F4F8.toInt()); setPadding(0, 5, 0, 0)
-        })
-        transcript.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 10 })
-        scrollView.post { scrollView.fullScroll(ScrollView.FOCUS_DOWN) }
-    }
 
     private fun reply(message: String, speak: Boolean = true) {
         addMessage("NEXUS", message)
