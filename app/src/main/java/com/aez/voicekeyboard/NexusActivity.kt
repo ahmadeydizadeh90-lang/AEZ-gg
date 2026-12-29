@@ -489,6 +489,22 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         val (type, value) = plan[index]
+        if (type == "search_assets" || type == "download_asset") {
+            status.text = if (type == "search_assets") "Searching assets..." else "Downloading file..."
+            Thread {
+                val result = try {
+                    if (type == "search_assets") assetTools.searchAssets(value) else assetTools.downloadAsset(value)
+                } catch (e: Exception) {
+                    "Asset operation failed: " + (e.message ?: "unknown error")
+                }
+                runOnUiThread {
+                    reply(result, false)
+                    agentTools.record("asset_tool", type + ": " + result.take(350))
+                    android.os.Handler(mainLooper).postDelayed({ executeAgentPlan(plan, index + 1) }, 500L)
+                }
+            }.start()
+            return
+        }
         try {
             when (type) {
                 "open_app" -> openApp(value)
