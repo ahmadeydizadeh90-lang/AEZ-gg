@@ -96,8 +96,16 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         })
         status = TextView(this).apply {
             textSize = 11f
-            text = if (!hasAiKey()) "● مغز هوش مصنوعی متصل نیست" else "● آمادهٔ گفت‌وگو"
-            setTextColor(if (!hasAiKey()) 0xFFFFB45C.toInt() else 0xFF62D6A0.toInt())
+            text = when {
+                !hasAiKey() -> "● مغز هوش مصنوعی متصل نیست"
+                prefs.getBoolean("ai_tested", false) -> "● اتصال AI تأیید شده"
+                else -> "● کلید ذخیره شده، تست لازم است"
+            }
+            setTextColor(when {
+                !hasAiKey() -> 0xFFFFB45C.toInt()
+                prefs.getBoolean("ai_tested", false) -> 0xFF62D6A0.toInt()
+                else -> 0xFFFFC46B.toInt()
+            })
         }
         brand.addView(status)
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
@@ -811,7 +819,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
                     Toast.makeText(this, "آدرس HTTPS، نام مدل و کلید API را کامل کن.", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
-                prefs.edit().putString("endpoint", ep).putString("model", md).apply()
+                prefs.edit().putString("endpoint", ep).putString("model", md).putBoolean("ai_tested", false).apply()
                 try { saveApiKey(ky) } catch (e: Exception) {
                     Toast.makeText(this, "ذخیرهٔ امن کلید ناموفق بود: ${e.message ?: "خطا"}", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
@@ -827,6 +835,13 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
                 val ky = key.text.toString().trim()
                 if (!ep.startsWith("https://") || md.isBlank() || ky.isBlank()) {
                     Toast.makeText(this, "برای تست، آدرس HTTPS، مدل و کلید را وارد کن.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                try {
+                    prefs.edit().putString("endpoint", ep).putString("model", md).putBoolean("ai_tested", false).apply()
+                    saveApiKey(ky)
+                } catch (e: Exception) {
+                    Toast.makeText(this, "ذخیرهٔ امن کلید ناموفق بود: ${e.message ?: "خطا"}", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
                 testAiConnection(ep, md, ky)
@@ -848,7 +863,10 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
                 val request = Request.Builder().url(endpoint).header("Authorization", "Bearer $key").post(body).build()
                 http.newCall(request).execute().use { response ->
                     val responseText = response.body?.string().orEmpty()
-                    if (!response.isSuccessful) "خطای سرور HTTP ${response.code}. آدرس، مدل، کلید یا سهمیه را بررسی کن."
+                    if (!response.isSuccessful) {
+                        val detail = try { JSONObject(responseText).optJSONObject("error")?.optString("message").orEmpty() } catch (_: Exception) { "" }
+                        "خطای سرور HTTP ${response.code}: ${detail.ifBlank { "آدرس، مدل، کلید یا سهمیه را بررسی کن." }.take(220)}"
+                    }
                     else {
                         val answer = JSONObject(responseText).getJSONArray("choices").getJSONObject(0)
                             .getJSONObject("message").optString("content")
@@ -860,8 +878,10 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
                 "اتصال ناموفق بود: " + (e.message ?: "خطای شبکه یا قالب پاسخ")
             }
             runOnUiThread {
-                status.text = if (result.startsWith("اتصال موفق")) "● مغز AI متصل است" else "● اتصال AI نیاز به بررسی دارد"
-                status.setTextColor(if (result.startsWith("اتصال موفق")) 0xFF63D6A0.toInt() else 0xFFFFB45C.toInt())
+                val success = result.startsWith("اتصال موفق")
+                prefs.edit().putBoolean("ai_tested", success).apply()
+                status.text = if (success) "● اتصال AI تأیید شده" else "● اتصال AI نیاز به بررسی دارد"
+                status.setTextColor(if (success) 0xFF63D6A0.toInt() else 0xFFFFB45C.toInt())
                 AlertDialog.Builder(this).setTitle("نتیجهٔ تست اتصال").setMessage(result)
                     .setPositiveButton("باشه", null).show()
             }
@@ -915,7 +935,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
                         is String -> content
                         is JSONArray -> (0 until content.length()).mapNotNull { index ->
                             content.optJSONObject(index)?.optString("text")?.takeIf { it.isNotBlank() }
-                        }.joinToString("\\n")
+                        }.joinToString("\n")
                         null -> message.optString("refusal").ifBlank { "" }
                         else -> content.toString()
                     }
