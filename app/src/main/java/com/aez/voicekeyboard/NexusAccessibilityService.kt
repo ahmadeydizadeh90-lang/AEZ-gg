@@ -31,6 +31,8 @@ class NexusAccessibilityService : AccessibilityService() {
         stopAutoScroll()
     }
 
+    fun isInstagramActive(): Boolean = isInstagramForeground()
+
     fun startAutoScroll(requestedIntervalMs: Long): Boolean {
         if (instance !== this) return false
         intervalMs = requestedIntervalMs.coerceIn(5000L, 120000L)
