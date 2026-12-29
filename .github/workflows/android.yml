@@ -1,4 +1,5 @@
 name: Build AEZ Voice Keyboard APK
+# Build includes Soniox realtime AudioRecord integration
 on:
   push:
     branches: [ "main" ]
