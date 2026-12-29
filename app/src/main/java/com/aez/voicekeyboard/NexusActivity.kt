@@ -11,6 +11,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
 import android.widget.*
 import android.text.InputType
@@ -35,6 +36,8 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     private val prefs by lazy { getSharedPreferences("nexus_config", MODE_PRIVATE) }
     private val agentTools by lazy { NexusAgentTools(this) }
     private val assetTools by lazy { NexusAssetTools(this) }
+    private var voiceConversationEnabled = false
+    private var cancelRequested = false
     private var agentRound = 0
     private val maxAgentRounds = 3
 
@@ -93,6 +96,16 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         extra.addView(chip("بیدارباش صوتی") { toggleWakeWord() }, LinearLayout.LayoutParams(0, -2, 1f))
         extra.addView(chip("مجوز کنترل محدود") { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(extra)
+        val toolsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        toolsRow.addView(chip("Mission Control") { showMissionControl() }, LinearLayout.LayoutParams(0, -2, 1f))
+        toolsRow.addView(chip("بینایی صفحه") { showScreenContext() }, LinearLayout.LayoutParams(0, -2, 1f))
+        toolsRow.addView(chip("اعلان‌ها") { showNotificationSummary() }, LinearLayout.LayoutParams(0, -2, 1f))
+        toolsRow.addView(chip("فایل‌ها") { showPrivateFiles() }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(toolsRow)
+        val voiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        voiceRow.addView(chip("گفت‌وگوی زنده") { toggleVoiceConversation() }, LinearLayout.LayoutParams(0, -2, 1f))
+        voiceRow.addView(chip("کدنویسی با AI") { input.setText("مثل یک برنامه‌نویس حرفه‌ای کمکم کن: "); input.setSelection(input.text.length) }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(voiceRow)
 
         val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 10, 0, 0) }
         input = EditText(this).apply {
