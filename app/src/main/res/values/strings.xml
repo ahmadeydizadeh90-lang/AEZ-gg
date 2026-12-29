@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="nexus_accessibility_description">کنترل محدود Instagram در AEZ NEXUS: بررسی نام برنامه فعال و اجرای اسکرول زمان‌بندی‌شده با درخواست صریح کاربر.</string>
+    <string name="nexus_accessibility_description">سرویس دسترس‌پذیری AEZ NEXUS: خواندن متن قابل‌مشاهدهٔ غیرقابل‌ویرایش فقط هنگام درخواست کاربر و کنترل زمان‌بندی‌شدهٔ Instagram.</string>
 </resources>
