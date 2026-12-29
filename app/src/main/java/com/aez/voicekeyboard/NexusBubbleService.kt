@@ -21,6 +21,6 @@ class NexusBubbleService : Service() {
   val p = WindowManager.LayoutParams(58, 58, kind, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.END; x = 16; y = 220 }
   wm?.addView(v, p); view = v
  }
- override fun onDestroy() { view?.let { try { wm?.removeView(it) } catch (_: Exception) {} }; view = null; super.onDestroy() }
+ override fun onDestroy() { getSharedPreferences("nexus_runtime", MODE_PRIVATE).edit().putBoolean("bubble_enabled", false).apply(); view?.let { try { wm?.removeView(it) } catch (_: Exception) {} }; view = null; super.onDestroy() }
  override fun onBind(i: Intent?): IBinder? = null
 }
