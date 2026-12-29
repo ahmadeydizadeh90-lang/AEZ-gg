@@ -205,6 +205,14 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             normalized.contains("تنظیمات سریع") -> performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS, "تنظیمات سریع")
             normalized.contains("توقف اسکرول") || normalized.contains("اسکرول رو متوقف") ->
                 stopSmartScroll()
+            normalized.contains("mission control") || normalized.contains("مرکز فرماندهی") -> showMissionControl()
+            normalized.contains("بینایی صفحه") || normalized.contains("متن صفحه") || normalized.contains("صفحه الان") -> showScreenContext()
+            normalized.contains("خلاصه اعلان") || normalized.contains("اعلان‌های من") -> showNotificationSummary()
+            normalized.contains("فایل‌های برنامه") || normalized.contains("مدیریت فایل") -> showPrivateFiles()
+            normalized.contains("سلامت گوشی") || normalized.contains("وضعیت گوشی") -> reply(agentTools.deviceHealth(), false)
+            normalized.startsWith("تحقیق کن") || normalized.startsWith("research ") ->
+                researchWeb(command.replaceFirst(Regex("(?i)^(تحقیق کن|research)\\s*"), ""))
+            normalized.contains("توقف عملیات") || normalized.contains("لغو مأموریت") -> cancelMission()
             normalized.contains("اسکرول خودکار") || normalized.contains("اسکرول ریلز") ->
                 confirmSmartScroll(15)
             normalized.contains("تنظیمات") && (normalized.contains("گوشی") || normalized.contains("اندروید")) ->
@@ -569,6 +577,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         AlertDialog.Builder(this).setTitle("طرح اجرایی NEXUS")
             .setMessage(message + "\n\n" + labels.joinToString("\n") + "\n\nفقط همین اقدامات مشخص اجرا می‌شوند. تأیید می‌کنی؟")
             .setPositiveButton("تأیید و اجرا") { _, _ ->
+                cancelRequested = false
                 status.text = "● اجرای طرح چندمرحله‌ای..."
                 executeAgentPlan(plan, 0)
             }.setNegativeButton("لغو", null).show()
@@ -596,6 +605,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun executeAgentPlan(plan: List<Pair<String, String>>, index: Int) {
+        if (cancelRequested) { agentRound = 0; status.text = "● مأموریت متوقف شد"; return }
         if (index >= plan.size) {
             agentTools.record("plan_round_completed", "round=" + (agentRound + 1) + ", steps=" + plan.size)
             if (agentRound + 1 < maxAgentRounds) {
@@ -666,6 +676,15 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         if (statusCode == TextToSpeech.SUCCESS) {
             val result = tts?.setLanguage(Locale("fa", "IR")) ?: TextToSpeech.LANG_NOT_SUPPORTED
             if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) tts?.setLanguage(Locale.US)
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onError(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) {
+                    if (voiceConversationEnabled) runOnUiThread {
+                        android.os.Handler(mainLooper).postDelayed({ if (voiceConversationEnabled) startVoice() }, 350)
+                    }
+                }
+            })
         }
     }
 
