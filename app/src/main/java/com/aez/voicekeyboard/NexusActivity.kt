@@ -104,6 +104,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         toolsRow.addView(chip("بینایی صفحه") { showScreenContext() }, LinearLayout.LayoutParams(0, -2, 1f))
         toolsRow.addView(chip("اعلان‌ها") { showNotificationSummary() }, LinearLayout.LayoutParams(0, -2, 1f))
         toolsRow.addView(chip("فایل‌ها") { showPrivateFiles() }, LinearLayout.LayoutParams(0, -2, 1f))
+        toolsRow.addView(chip("حافظه") { showMemoryManager() }, LinearLayout.LayoutParams(0, -2, 1f))
         toolsRow.addView(chip("حافظه") { showMemoryCenter() }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(toolsRow)
         val voiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -214,6 +215,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             normalized.contains("بینایی صفحه") || normalized.contains("متن صفحه") || normalized.contains("صفحه الان") -> showScreenContext()
             normalized.contains("خلاصه اعلان") || normalized.contains("اعلان‌های من") -> showNotificationSummary()
             normalized.contains("فایل‌های برنامه") || normalized.contains("مدیریت فایل") -> showPrivateFiles()
+            normalized.contains("حافظه نکسوس") || normalized.contains("مدیریت حافظه") -> showMemoryManager()
             normalized.contains("حافظه") || normalized.contains("یادداشت‌های من") -> showMemoryCenter()
             normalized.contains("هوش دستگاه") || normalized.contains("عیب‌یابی گوشی") || normalized.contains("مشخصات دستگاه") -> showDeviceIntelligence()
             normalized.contains("مجوزهای نکسوس") || normalized.contains("وضعیت دسترسی‌ها") -> showPermissionDashboard()
@@ -401,6 +403,16 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             .setNegativeButton("لغو", null).show()
     }
 
+    private fun showMemoryManager() {
+        AlertDialog.Builder(this).setTitle("حافظهٔ بلندمدت NEXUS")
+            .setMessage(agentTools.memorySummary())
+            .setNeutralButton("پاک‌سازی حافظه") { _, _ ->
+                AlertDialog.Builder(this).setTitle("پاک‌سازی حافظه")
+                    .setMessage("همهٔ یادداشت‌های ذخیره‌شده پاک شوند؟ این کار قابل بازگشت نیست.")
+                    .setPositiveButton("پاک کن") { _, _ -> reply(agentTools.clearNotes(), false) }
+                    .setNegativeButton("لغو", null).show()
+            }.setPositiveButton("بستن", null).show()
+    }
     private fun showPrivateFiles() {
         AlertDialog.Builder(this).setTitle("فایل‌های خصوصی AEZ NEXUS")
             .setMessage(agentTools.listPrivateFiles()).setPositiveButton("بستن", null).show()
