@@ -213,6 +213,14 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             normalized.startsWith("تحقیق کن") || normalized.startsWith("research ") ->
                 researchWeb(command.replaceFirst(Regex("(?i)^(تحقیق کن|research)\\s*"), ""))
             normalized.contains("توقف عملیات") || normalized.contains("لغو مأموریت") -> cancelMission()
+            normalized.contains("mission control") || normalized.contains("مرکز فرماندهی") -> showMissionControl()
+            normalized.contains("بینایی صفحه") || normalized.contains("متن صفحه") || normalized.contains("صفحه الان") -> showScreenContext()
+            normalized.contains("خلاصه اعلان") || normalized.contains("اعلان‌های من") -> showNotificationSummary()
+            normalized.contains("فایل‌های برنامه") || normalized.contains("مدیریت فایل") -> showPrivateFiles()
+            normalized.contains("سلامت گوشی") || normalized.contains("وضعیت گوشی") -> reply(agentTools.deviceHealth(), false)
+            normalized.startsWith("تحقیق کن") || normalized.startsWith("research ") ->
+                researchWeb(command.replaceFirst(Regex("(?i)^(تحقیق کن|research)\\s*"), ""))
+            normalized.contains("توقف عملیات") || normalized.contains("لغو مأموریت") -> cancelMission()
             normalized.contains("اسکرول خودکار") || normalized.contains("اسکرول ریلز") ->
                 confirmSmartScroll(15)
             normalized.contains("تنظیمات") && (normalized.contains("گوشی") || normalized.contains("اندروید")) ->
