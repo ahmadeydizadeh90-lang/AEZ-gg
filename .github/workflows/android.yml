@@ -1,8 +1,6 @@
 name: Build AEZ NEXUS APK
 
 on:
-  push:
-    branches: [ "main", "nexus-v1" ]
   workflow_dispatch:
 
 permissions:
