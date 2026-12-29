@@ -348,6 +348,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         when {
+            (normalized.contains("چه کارهایی") || normalized.contains("چه قابلیت") || normalized == "قابلیت‌ها") && !hasAiKey() -> showCapabilities()
             normalized in listOf("سلام", "درود", "hello", "hi") -> {
                 if (hasAiKey()) askAi(command) else reply("سلام! پیامت رسید. برای گفت‌وگوی هوشمند، مغز AI رو از بالای صفحه وصل کن.")
             }
