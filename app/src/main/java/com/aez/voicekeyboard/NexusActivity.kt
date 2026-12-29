@@ -422,10 +422,10 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         val notifications = NexusNotificationListener.instance != null
         val microphone = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val overlay = android.provider.Settings.canDrawOverlays(this)
-        val details = "دسترس‌پذیری: " + if (accessibility) "فعال" else "خاموش" +
-            "\nدسترسی اعلان‌ها: " + if (notifications) "فعال" else "خاموش" +
-            "\nمیکروفون: " + if (microphone) "مجاز" else "نیازمند اجازه" +
-            "\nپنجرهٔ شناور: " + if (overlay) "مجاز" else "خاموش" +
+        val details = "دسترس‌پذیری: " + (if (accessibility) "فعال" else "خاموش") +
+            "\nدسترسی اعلان‌ها: " + (if (notifications) "فعال" else "خاموش") +
+            "\nمیکروفون: " + (if (microphone) "مجاز" else "نیازمند اجازه") +
+            "\nپنجرهٔ شناور: " + (if (overlay) "مجاز" else "خاموش") +
             "\n\nهر دسترسی جداگانه و فقط با انتخاب خودت فعال می‌شود."
         AlertDialog.Builder(this).setTitle("وضعیت مجوزهای NEXUS").setMessage(details)
             .setNeutralButton("تنظیمات دسترس‌پذیری") { _, _ -> startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
