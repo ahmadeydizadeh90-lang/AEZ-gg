@@ -286,6 +286,12 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
                 .setNegativeButton("لغو", null).show()
             return
         }
+        val activeService = NexusAccessibilityService.instance
+        if (activeService?.isInstagramActive() != true) {
+            openApp("instagram")
+            reply("اینستاگرام باز شد. وارد بخش Reels شو و وقتی صفحهٔ ویدیو باز است دوباره فرمان «اسکرول خودکار ریلز» را بده.", false)
+            return
+        }
         val intervalInput = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
             setText(defaultSeconds.toString())
@@ -296,11 +302,8 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             .setView(intervalInput)
             .setPositiveButton("شروع") { _, _ ->
                 val seconds = intervalInput.text.toString().toIntOrNull()?.coerceIn(5, 120) ?: 15
-                openApp("instagram")
-                android.os.Handler(mainLooper).postDelayed({
-                    val started = NexusAccessibilityService.instance?.startAutoScroll(seconds * 1000L) == true
-                    reply(if (started) "اسکرول خودکار فعال شد؛ هر $seconds ثانیه فقط داخل Instagram اسکرول می‌کنم. برای توقف بگو «توقف اسکرول»." else "سرویس کنترل صفحه در دسترس نیست؛ تنظیمات دسترس‌پذیری را بررسی کن.", false)
-                }, 3500L)
+                val started = NexusAccessibilityService.instance?.startAutoScroll(seconds * 1000L) == true
+                reply(if (started) "اسکرول خودکار فعال شد؛ هر $seconds ثانیه فقط داخل Instagram اسکرول می‌کنم. برای توقف بگو «توقف اسکرول»." else "Instagram دیگر در پیش‌زمینه نیست؛ برای امنیت اسکرول شروع نشد.", false)
             }.setNegativeButton("لغو", null).show()
     }
 
