@@ -35,7 +35,14 @@ class WakeWordService : Service() {
     override fun onResults(b: Bundle?) {
      val phrase = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.joinToString(" ")?.lowercase().orEmpty()
      if (phrase.contains("سلام نکسوس") || phrase.contains("هی نکسوس") || phrase.contains("hey nexus")) {
-      startActivity(Intent(this@WakeWordService, NexusActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+      val openApp = PendingIntent.getActivity(this@WakeWordService, 1,
+       Intent(this@WakeWordService, NexusActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      val manager = getSystemService(NotificationManager::class.java)
+      val alert = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this@WakeWordService, "nexus_wake") else Notification.Builder(this@WakeWordService)
+      manager.notify(502, alert.setSmallIcon(android.R.drawable.ic_btn_speak_now)
+       .setContentTitle("NEXUS صدایت را شنید").setContentText("برای بازکردن دستیار لمس کن")
+       .setContentIntent(openApp).setAutoCancel(true).build())
       stopSelf()
      } else restart()
     }
@@ -48,6 +55,6 @@ class WakeWordService : Service() {
   } catch (_: Exception) { restart() }
  }
  private fun restart() { if (active) handler.postDelayed({ listen() }, 1000) }
- override fun onDestroy() { active = false; handler.removeCallbacksAndMessages(null); recognizer?.cancel(); recognizer?.destroy(); super.onDestroy() }
+ override fun onDestroy() { active = false; getSharedPreferences("nexus_runtime", MODE_PRIVATE).edit().putBoolean("wake_enabled", false).apply(); handler.removeCallbacksAndMessages(null); recognizer?.cancel(); recognizer?.destroy(); super.onDestroy() }
  override fun onBind(i: Intent?): IBinder? = null
 }
