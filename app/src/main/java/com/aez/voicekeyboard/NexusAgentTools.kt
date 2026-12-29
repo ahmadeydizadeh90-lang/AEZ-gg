@@ -2,6 +2,13 @@ package com.aez.voicekeyboard
 
 import android.content.Context
 import android.os.Build
+import android.app.ActivityManager
+import android.content.IntentFilter
+import android.os.BatteryManager
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.jsoup.Jsoup
+import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -22,6 +29,52 @@ class NexusAgentTools(private val context: Context) {
         append("\nAvailable app-private storage: ").append(context.filesDir.usableSpace / (1024L * 1024L)).append(" MB")
     }
 
+    fun deviceHealth(): String {
+        val battery = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        val percent = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val batteryIntent = context.registerReceiver(null, IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+        val temperature = batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memory = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(memory)
+        return "باتری: " + (if (percent >= 0) "$percent%" else "نامشخص") +
+            "\nدمای باتری: " + (if (temperature >= 0) String.format(Locale.getDefault(), "%.1f°C", temperature / 10f) else "نامشخص") +
+            "\nRAM آزاد: " + (memory.availMem / (1024L * 1024L)) + " MB" +
+            "\nRAM کم: " + (if (memory.lowMemory) "بله" else "خیر") +
+            "\nفضای آزاد برنامه: " + (context.filesDir.usableSpace / (1024L * 1024L)) + " MB"
+    }
+
+    fun listPrivateFiles(): String {
+        val root = context.filesDir
+        val files = root.walkTopDown().filter { it.isFile }.take(80).toList()
+        if (files.isEmpty()) return "هنوز فایلی در فضای خصوصی برنامه وجود ندارد."
+        return files.joinToString("\n") { "• " + it.relativeTo(root).path + " (" + (it.length() / 1024) + " KB)" }.take(6000)
+    }
+
+    fun webResearch(query: String): String {
+        val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
+        val url = "https://html.duckduckgo.com/html/?q=" + java.net.URLEncoder.encode(query, "UTF-8")
+        val request = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0 (Android) AEZ-NEXUS/1.7").build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return "جست‌وجوی وب با خطای HTTP " + response.code + " روبه‌رو شد."
+            val document = Jsoup.parse(response.body?.string().orEmpty())
+            val results = document.select(".result").take(7)
+            if (results.isEmpty()) return "نتیجهٔ قابل‌استخراجی پیدا نشد؛ ممکن است موتور جست‌وجو محدودیت اعمال کرده باشد."
+            val output = StringBuilder("نتایج جست‌وجو برای: " + query + "\n")
+            for ((index, item) in results.withIndex()) {
+                val title = item.selectFirst(".result__title")?.text().orEmpty()
+                val link = item.selectFirst("a.result__url, a.result__a")?.absUrl("href").orEmpty()
+                val snippet = item.selectFirst(".result__snippet")?.text().orEmpty()
+                if (title.isNotBlank()) {
+                    output.append(index + 1).append(". ").append(title.take(180)).append("\n")
+                    if (snippet.isNotBlank()) output.append(snippet.take(320)).append("\n")
+                    if (link.isNotBlank()) output.append(link.take(500)).append("\n")
+                    output.append("\n")
+                }
+            }
+            return output.toString().take(6500)
+        }
+    }
     fun saveNote(note: String): String {
         val clean = note.trim()
         if (clean.isBlank()) return "یادداشت خالی بود و ذخیره نشد."
