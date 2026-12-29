@@ -325,6 +325,74 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         reply(if (stopped) "اسکرول خودکار متوقف شد." else "اسکرول خودکاری در حال اجرا نبود.", false)
     }
 
+    private fun toggleVoiceConversation() {
+        voiceConversationEnabled = !voiceConversationEnabled
+        if (voiceConversationEnabled) {
+            reply("حالت گفت‌وگوی زنده روشن شد. بعد از هر پاسخ دوباره گوش می‌دهم. برای خروج همین دکمه را بزن.", false)
+            startVoice()
+        } else {
+            speech?.stopListening(); speech?.cancel(); tts?.stop()
+            reply("حالت گفت‌وگوی زنده خاموش شد.", false)
+        }
+    }
+
+    private fun showScreenContext() {
+        val service = NexusAccessibilityService.instance
+        if (service == null) {
+            AlertDialog.Builder(this).setTitle("مجوز بینایی صفحه")
+                .setMessage("برای خواندن متن قابل‌مشاهدهٔ صفحه، سرویس دسترس‌پذیری AEZ NEXUS را خودت فعال کن. فیلدهای ورودی و رمزها خوانده نمی‌شوند.")
+                .setPositiveButton("تنظیمات") { _, _ -> startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                .setNegativeButton("لغو", null).show()
+            return
+        }
+        reply(service.visibleScreenSummary(), false)
+    }
+
+    private fun showNotificationSummary() {
+        val listener = NexusNotificationListener.instance
+        if (listener == null) {
+            AlertDialog.Builder(this).setTitle("دسترسی اعلان‌ها")
+                .setMessage("برای خلاصه‌سازی اعلان‌ها باید Notification Access را خودت فعال کنی. محتوای اعلان ذخیره نمی‌شود.")
+                .setPositiveButton("تنظیمات") { _, _ -> startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                .setNegativeButton("لغو", null).show()
+            return
+        }
+        AlertDialog.Builder(this).setTitle("خلاصه‌سازی اعلان‌ها")
+            .setMessage("عنوان و متن اعلان‌های فعال برای خلاصه‌سازی خوانده شود؟ این اطلاعات در حافظهٔ NEXUS ذخیره نمی‌شود.")
+            .setPositiveButton("اجازه می‌دهم") { _, _ -> reply(listener.summarizeActiveNotifications(), false) }
+            .setNegativeButton("لغو", null).show()
+    }
+
+    private fun showPrivateFiles() {
+        AlertDialog.Builder(this).setTitle("فایل‌های خصوصی AEZ NEXUS")
+            .setMessage(agentTools.listPrivateFiles()).setPositiveButton("بستن", null).show()
+    }
+
+    private fun researchWeb(query: String) {
+        if (query.isBlank()) { reply("موضوع تحقیق را بنویس.", false); return }
+        status.text = "● در حال تحقیق در وب..."
+        Thread {
+            val result = try { agentTools.webResearch(query) } catch (e: Exception) { "تحقیق وب ناموفق بود: " + (e.message ?: "خطای شبکه") }
+            runOnUiThread { reply(result, false); agentTools.record("web_research", query.take(160)) }
+        }.start()
+    }
+
+    private fun showMissionControl() {
+        val details = "وضعیت: " + (if (cancelRequested) "در حال توقف" else "آماده") +
+            "\nحافظه: خصوصی و محلی\nاسکرول Reels: " + (if (NexusAccessibilityService.instance?.isAutoScrollRunning() == true) "فعال" else "خاموش") +
+            "\n\nآخرین رویدادها:\n" + agentTools.recentActivity()
+        AlertDialog.Builder(this).setTitle("AEZ NEXUS • Mission Control")
+            .setMessage(details).setNeutralButton("توقف عملیات") { _, _ -> cancelMission() }
+            .setPositiveButton("بستن", null).show()
+    }
+
+    private fun cancelMission() {
+        cancelRequested = true
+        NexusAccessibilityService.instance?.stopAutoScroll()
+        agentTools.record("mission_cancelled", "user_requested")
+        reply("درخواست توقف ثبت شد. اسکرول متوقف شد و مراحل بعدی مأموریت اجرا نمی‌شوند.", false)
+    }
+
     private fun performPhoneAction(action: Int, label: String) {
         val service = NexusAccessibilityService.instance
         if (service == null) {
