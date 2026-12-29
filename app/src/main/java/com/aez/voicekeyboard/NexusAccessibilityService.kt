@@ -9,8 +9,8 @@ import android.view.accessibility.AccessibilityEvent
 
 /**
  * User-enabled, narrowly scoped Instagram feed scroller.
- * It checks only the active package name and dispatches a vertical swipe.
- * It does not inspect screen text or interact with other apps.
+ * User-enabled service. Visible non-editable labels are exposed only on explicit request.
+ * Reels gestures remain scoped to Instagram.
  */
 class NexusAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
@@ -32,6 +32,33 @@ class NexusAccessibilityService : AccessibilityService() {
     }
 
     fun isInstagramActive(): Boolean = isInstagramForeground()
+    fun isAutoScrollRunning(): Boolean = scrolling
+
+    fun visibleScreenSummary(): String {
+        return try {
+            val root = rootInActiveWindow ?: return "صفحهٔ فعالی برای خواندن پیدا نشد."
+            val output = StringBuilder()
+            output.append("برنامهٔ فعال: ").append(root.packageName ?: "نامشخص").append("\n")
+            var count = 0
+            fun walk(node: android.view.accessibility.AccessibilityNodeInfo?) {
+                if (node == null || count >= 70) return
+                if (!node.isPassword && !node.isEditable) {
+                    val label = listOf(node.text, node.contentDescription)
+                        .mapNotNull { it?.toString()?.trim()?.takeIf { value -> value.isNotBlank() } }
+                        .distinct().joinToString(" ")
+                    if (label.isNotBlank()) {
+                        output.append("• ").append(label.take(240)).append("\n")
+                        count++
+                    }
+                }
+                for (i in 0 until node.childCount) walk(node.getChild(i))
+            }
+            walk(root)
+            if (count == 0) "متن قابل‌مشاهده‌ای از این صفحه دریافت نشد." else output.toString().take(7000)
+        } catch (_: Exception) {
+            "خواندن متن قابل‌مشاهدهٔ صفحه ناموفق بود."
+        }
+    }
 
     fun startAutoScroll(requestedIntervalMs: Long): Boolean {
         if (instance !== this) return false
