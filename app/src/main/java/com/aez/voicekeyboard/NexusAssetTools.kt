@@ -98,10 +98,26 @@ class NexusAssetTools(private val context: Context) {
                 }
             }
             if (total == 0L) { temp.delete(); return "فایل دانلودشده خالی است." }
+            if (!looksLikeExpectedFile(temp, extension)) { temp.delete(); return "محتوای دانلودشده با پسوند فایل مطابقت ندارد؛ احتمالاً صفحهٔ وب به‌جای مدل دریافت شده است." }
             if (out.exists()) out.delete()
             if (!temp.renameTo(out)) { temp.delete(); return "ذخیرهٔ فایل در حافظهٔ برنامه ناموفق بود." }
             lastDownloaded = out
             return "دانلود کامل شد: ${out.name} (${total / 1024} KB). فایل در فضای خصوصی NEXUS ذخیره شد."
+        }
+    }
+
+    private fun looksLikeExpectedFile(file: File, extension: String): Boolean {
+        val head = ByteArray(512)
+        val count = file.inputStream().use { it.read(head) }
+        if (count <= 0) return false
+        val text = String(head, 0, count, Charsets.UTF_8).trimStart()
+        return when (extension) {
+            "glb" -> count >= 4 && String(head, 0, 4, Charsets.US_ASCII) == "glTF"
+            "gltf" -> text.startsWith("{") && text.contains("\"asset\"")
+            "zip" -> count >= 4 && head[0] == 0x50.toByte() && head[1] == 0x4B.toByte()
+            "fbx" -> text.startsWith("Kaydara FBX Binary") || text.startsWith("; FBX")
+            "obj" -> Regex("(?m)^(v|o|g|mtllib|#)\\s").containsMatchIn(text)
+            else -> false
         }
     }
 
