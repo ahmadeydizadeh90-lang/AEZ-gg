@@ -90,6 +90,24 @@ class NexusAgentTools(private val context: Context) {
         return if (text.isBlank()) "هنوز یادداشتی ذخیره نشده است." else text.takeLast(6000)
     }
 
+    fun memorySummary(): String {
+        if (!notesFile.exists()) return "حافظهٔ بلندمدت هنوز خالی است."
+        val content = notesFile.readText(Charsets.UTF_8).trim()
+        if (content.isBlank()) return "حافظهٔ بلندمدت هنوز خالی است."
+        val entries = Regex("(?m)^\\[.*?\\]$").findAll(content).count()
+        return "حافظهٔ محلی NEXUS\nیادداشت‌ها: $entries\nحجم: " + (notesFile.length() / 1024) + " KB\n\n" + content.takeLast(5200)
+    }
+
+    fun clearNotes(): String {
+        return try {
+            if (notesFile.exists()) notesFile.writeText("", Charsets.UTF_8)
+            record("memory_cleared", "user_confirmed")
+            "یادداشت‌های حافظهٔ بلندمدت پاک شدند."
+        } catch (_: Exception) {
+            "پاک‌سازی حافظه انجام نشد."
+        }
+    }
+
     fun record(event: String, detail: String) {
         try {
             val row = JSONObject().put("time", currentTime()).put("event", event.take(80)).put("detail", detail.take(500))
