@@ -519,6 +519,14 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
                 "save_note" -> reply(agentTools.saveNote(value), false)
                 "list_notes" -> reply(agentTools.listNotes(), false)
                 "recent_activity" -> reply(agentTools.recentActivity(), false)
+                "share_last_download" -> {
+                    val shareIntent = assetTools.shareLastDownload()
+                    if (shareIntent == null) reply("هنوز فایل دانلودشده‌ای برای اشتراک‌گذاری وجود ندارد.", false)
+                    else {
+                        startActivity(Intent.createChooser(shareIntent, "ارسال فایل با..."))
+                        reply("منوی اشتراک‌گذاری باز شد. ChatGPT را انتخاب کن و ارسال فایل را خودت تأیید کن.", false)
+                    }
+                }
             }
             agentTools.record("tool_executed", type + ": " + value)
         } catch (_: Exception) {
