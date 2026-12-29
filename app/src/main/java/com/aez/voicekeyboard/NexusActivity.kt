@@ -160,8 +160,8 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             }
             if (safeSteps) {
                 AlertDialog.Builder(this).setTitle("اجرای چندمرحله‌ای")
-                    .setMessage(sequence.mapIndexed { i, step -> "${i + 1}. $step" }.joinToString("\\n") +
-                        "\\n\\nاین فرمان‌ها به‌ترتیب اجرا شوند؟")
+                    .setMessage(sequence.mapIndexed { i, step -> "${i + 1}. $step" }.joinToString("\n") +
+                        "\n\nاین فرمان‌ها به‌ترتیب اجرا شوند؟")
                     .setPositiveButton("اجرا") { _, _ ->
                         sequence.forEachIndexed { index, step ->
                             android.os.Handler(mainLooper).postDelayed({ runCommand(step) }, index * 700L)
@@ -315,7 +315,8 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         try {
-            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(Intent(this, WakeWordService::class.java))\n            else startService(Intent(this, WakeWordService::class.java))
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(Intent(this, WakeWordService::class.java))
+            else startService(Intent(this, WakeWordService::class.java))
             runtime.edit().putBoolean("wake_enabled", true).apply()
             reply("گوش‌به‌فرمان فعال شد. عبارت «سلام نکسوس» را بگو. اعلان و نشانگر میکروفون اندروید روشن می‌ماند.", false)
         } catch (_: Exception) { reply("اندروید اجازهٔ شروع سرویس صوتی را نداد. برنامه را در پیش‌زمینه باز نگه دار و دوباره امتحان کن.", false) }
