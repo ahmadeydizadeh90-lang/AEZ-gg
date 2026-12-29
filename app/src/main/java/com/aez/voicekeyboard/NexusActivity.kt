@@ -34,6 +34,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     private val http by lazy { OkHttpClient.Builder().callTimeout(45, TimeUnit.SECONDS).build() }
     private val prefs by lazy { getSharedPreferences("nexus_config", MODE_PRIVATE) }
     private val agentTools by lazy { NexusAgentTools(this) }
+    private val assetTools by lazy { NexusAssetTools(this) }
     private var agentRound = 0
     private val maxAgentRounds = 3
 
