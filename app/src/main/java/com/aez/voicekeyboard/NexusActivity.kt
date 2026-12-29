@@ -70,7 +70,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         header.addView(brand); header.addView(subtitle); header.addView(status)
         root.addView(header)
 
-        val scroll = ScrollView(this).apply { fillViewport = true }
+        val scroll = ScrollView(this).apply { isFillViewport = true }
         transcript = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(2, 8, 2, 8) }
         scroll.addView(transcript)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
