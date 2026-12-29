@@ -39,6 +39,9 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     private var voiceConversationEnabled = false
     private var cancelRequested = false
     private var agentRound = 0
+    private var missionLabel = ""
+    private var missionStep = 0
+    private var missionTotal = 0
     private val maxAgentRounds = 3
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,11 +104,17 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         toolsRow.addView(chip("بینایی صفحه") { showScreenContext() }, LinearLayout.LayoutParams(0, -2, 1f))
         toolsRow.addView(chip("اعلان‌ها") { showNotificationSummary() }, LinearLayout.LayoutParams(0, -2, 1f))
         toolsRow.addView(chip("فایل‌ها") { showPrivateFiles() }, LinearLayout.LayoutParams(0, -2, 1f))
+        toolsRow.addView(chip("حافظه") { showMemoryCenter() }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(toolsRow)
         val voiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         voiceRow.addView(chip("گفت‌وگوی زنده") { toggleVoiceConversation() }, LinearLayout.LayoutParams(0, -2, 1f))
         voiceRow.addView(chip("کدنویسی با AI") { input.setText("مثل یک برنامه‌نویس حرفه‌ای کمکم کن: "); input.setSelection(input.text.length) }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(voiceRow)
+        val intelRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        intelRow.addView(chip("هوش دستگاه") { showDeviceIntelligence() }, LinearLayout.LayoutParams(0, -2, 1f))
+        intelRow.addView(chip("تحقیق وب") { input.setText("تحقیق کن "); input.setSelection(input.text.length) }, LinearLayout.LayoutParams(0, -2, 1f))
+        intelRow.addView(chip("راهنمای مجوزها") { showPermissionDashboard() }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(intelRow)
 
         val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 10, 0, 0) }
         input = EditText(this).apply {
@@ -205,6 +214,9 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             normalized.contains("بینایی صفحه") || normalized.contains("متن صفحه") || normalized.contains("صفحه الان") -> showScreenContext()
             normalized.contains("خلاصه اعلان") || normalized.contains("اعلان‌های من") -> showNotificationSummary()
             normalized.contains("فایل‌های برنامه") || normalized.contains("مدیریت فایل") -> showPrivateFiles()
+            normalized.contains("حافظه") || normalized.contains("یادداشت‌های من") -> showMemoryCenter()
+            normalized.contains("هوش دستگاه") || normalized.contains("عیب‌یابی گوشی") || normalized.contains("مشخصات دستگاه") -> showDeviceIntelligence()
+            normalized.contains("مجوزهای نکسوس") || normalized.contains("وضعیت دسترسی‌ها") -> showPermissionDashboard()
             normalized.contains("سلامت گوشی") || normalized.contains("وضعیت گوشی") -> reply(agentTools.deviceHealth(), false)
             normalized.startsWith("تحقیق کن") || normalized.startsWith("research ") ->
                 researchWeb(command.replaceFirst(Regex("(?i)^(تحقیق کن|research)\\s*"), ""))
@@ -375,6 +387,39 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             .setMessage(agentTools.listPrivateFiles()).setPositiveButton("بستن", null).show()
     }
 
+    private fun showMemoryCenter() {
+        val content = agentTools.memorySummary()
+        AlertDialog.Builder(this).setTitle("حافظهٔ بلندمدت محلی")
+            .setMessage(content + "\n\nیادداشت‌ها فقط در فضای خصوصی همین برنامه نگهداری می‌شوند و همراه درخواست AI ارسال می‌شوند تا پاسخ‌ها با زمینهٔ ذخیره‌شده هماهنگ شوند.")
+            .setNeutralButton("پاک‌سازی حافظه") { _, _ ->
+                AlertDialog.Builder(this).setTitle("پاک‌سازی حافظه")
+                    .setMessage("تمام یادداشت‌های بلندمدت NEXUS پاک شوند؟ این کار قابل بازگشت نیست.")
+                    .setPositiveButton("پاک شود") { _, _ -> reply(agentTools.clearNotes(), false) }
+                    .setNegativeButton("لغو", null).show()
+            }.setPositiveButton("بستن", null).show()
+    }
+
+    private fun showDeviceIntelligence() {
+        reply(agentTools.deviceInfo() + "\n\n" + agentTools.deviceHealth() +
+            "\n\nاین اطلاعات فقط هنگام درخواست خوانده می‌شوند؛ NEXUS پایش دائمی دما یا فعالیت دستگاه انجام نمی‌دهد.", false)
+    }
+
+    private fun showPermissionDashboard() {
+        val accessibility = NexusAccessibilityService.instance != null
+        val notifications = NexusNotificationListener.instance != null
+        val microphone = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val overlay = android.provider.Settings.canDrawOverlays(this)
+        val details = "دسترس‌پذیری: " + if (accessibility) "فعال" else "خاموش" +
+            "\nدسترسی اعلان‌ها: " + if (notifications) "فعال" else "خاموش" +
+            "\nمیکروفون: " + if (microphone) "مجاز" else "نیازمند اجازه" +
+            "\nپنجرهٔ شناور: " + if (overlay) "مجاز" else "خاموش" +
+            "\n\nهر دسترسی جداگانه و فقط با انتخاب خودت فعال می‌شود."
+        AlertDialog.Builder(this).setTitle("وضعیت مجوزهای NEXUS").setMessage(details)
+            .setNeutralButton("تنظیمات دسترس‌پذیری") { _, _ -> startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            .setPositiveButton("تنظیمات اعلان‌ها") { _, _ -> startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            .setNegativeButton("بستن", null).show()
+    }
+
     private fun researchWeb(query: String) {
         if (query.isBlank()) { reply("موضوع تحقیق را بنویس.", false); return }
         status.text = "● در حال تحقیق در وب..."
@@ -385,7 +430,9 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun showMissionControl() {
-        val details = "وضعیت: " + (if (cancelRequested) "در حال توقف" else "آماده") +
+        val details = "مأموریت: " + (if (missionLabel.isBlank()) "بدون مأموریت فعال" else missionLabel) +
+            "\nپیشرفت: " + (if (missionTotal > 0) "$missionStep از $missionTotal" else "آماده") +
+            "\nوضعیت: " + (if (cancelRequested) "در حال توقف" else "آماده") +
             "\nحافظه: خصوصی و محلی\nاسکرول Reels: " + (if (NexusAccessibilityService.instance?.isAutoScrollRunning() == true) "فعال" else "خاموش") +
             "\n\nآخرین رویدادها:\n" + agentTools.recentActivity()
         AlertDialog.Builder(this).setTitle("AEZ NEXUS • Mission Control")
@@ -577,6 +624,10 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             .setMessage(message + "\n\n" + labels.joinToString("\n") + "\n\nفقط همین اقدامات مشخص اجرا می‌شوند. تأیید می‌کنی؟")
             .setPositiveButton("تأیید و اجرا") { _, _ ->
                 cancelRequested = false
+                missionLabel = message.take(100)
+                missionStep = 0
+                missionTotal = plan.size
+                agentTools.record("mission_started", missionLabel + ", steps=" + missionTotal)
                 status.text = "● اجرای طرح چندمرحله‌ای..."
                 executeAgentPlan(plan, 0)
             }.setNegativeButton("لغو", null).show()
@@ -624,6 +675,9 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         val (type, value) = plan[index]
+        missionStep = index + 1
+        agentTools.record("mission_progress", "step=$missionStep/$missionTotal, $type")
+        status.text = "● مأموریت $missionStep از $missionTotal"
         if (type == "search_assets" || type == "download_asset" || type == "research_web") {
             status.text = when (type) { "search_assets" -> "Searching assets..."; "download_asset" -> "Downloading file..."; else -> "Researching web..." }
             Thread {
