@@ -27,6 +27,8 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var transcript: LinearLayout
     private lateinit var input: EditText
     private lateinit var status: TextView
+    private lateinit var scrollView: ScrollView
+    private val conversation by lazy { loadConversation() }
     private var speech: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private val http by lazy { OkHttpClient.Builder().callTimeout(45, TimeUnit.SECONDS).build() }
@@ -36,7 +38,8 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
         buildUi()
-        addMessage("NEXUS", "سلام! من AEZ NEXUS هستم. می‌تونی تایپ کنی یا دکمهٔ میکروفون رو بزنی. فعلاً فرمان‌های پایه مثل باز کردن برنامه و جست‌وجو آماده‌اند.")
+        if (conversation.length() == 0) reply("سلام! من AEZ NEXUS هستم. می‌تونی تایپ کنی، صحبت کنی یا از من سؤال بپرسی. برای پاسخ‌های هوشمند، اتصال AI را تنظیم کن.", false)
+        else restoreConversation()
     }
 
     private fun buildUi() {
@@ -70,15 +73,16 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         header.addView(brand); header.addView(subtitle); header.addView(status)
         root.addView(header)
 
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        scrollView = ScrollView(this).apply { isFillViewport = true }
         transcript = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(2, 8, 2, 8) }
-        scroll.addView(transcript)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        scrollView.addView(transcript)
+        root.addView(scrollView, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         quick.addView(chip("تنظیمات") { runCommand("تنظیمات گوشی را باز کن") }, LinearLayout.LayoutParams(0, -2, 1f))
         quick.addView(chip("جست‌وجو") { input.setText("جست‌وجو کن "); input.setSelection(input.text.length) }, LinearLayout.LayoutParams(0, -2, 1f))
         quick.addView(chip("اتصال AI") { showAiSettings() }, LinearLayout.LayoutParams(0, -2, 1f))
+        quick.addView(chip("گفت‌وگوی جدید") { clearConversation() }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(quick)
 
         val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 10, 0, 0) }
@@ -123,10 +127,12 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
             text = message; textSize = 14f; setTextColor(0xFFF2F4F8.toInt()); setPadding(0, 5, 0, 0)
         })
         transcript.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 10 })
+        scrollView.post { scrollView.fullScroll(ScrollView.FOCUS_DOWN) }
     }
 
     private fun reply(message: String, speak: Boolean = true) {
         addMessage("NEXUS", message)
+        rememberMessage("assistant", message)
         status.text = "● آماده به کار"; status.setTextColor(0xFF63D6A0.toInt())
         if (speak) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "nexus_reply")
     }
@@ -135,6 +141,7 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         val command = raw.trim()
         if (command.isEmpty()) return
         addMessage("YOU", command)
+        rememberMessage("user", command)
         status.text = "● در حال بررسی فرمان..."; status.setTextColor(0xFFFFC46B.toInt())
         val normalized = command.lowercase(Locale.ROOT)
         when {
@@ -228,6 +235,44 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         speech?.startListening(intent)
     }
 
+
+    private fun loadConversation(): JSONArray {
+        return try {
+            JSONArray(prefs.getString("conversation", "[]") ?: "[]")
+        } catch (_: Exception) {
+            JSONArray()
+        }
+    }
+
+    private fun rememberMessage(role: String, content: String) {
+        conversation.put(JSONObject().put("role", role).put("content", content))
+        while (conversation.length() > 24) conversation.remove(0)
+        prefs.edit().putString("conversation", conversation.toString()).apply()
+    }
+
+    private fun restoreConversation() {
+        for (i in 0 until conversation.length()) {
+            val item = conversation.optJSONObject(i) ?: continue
+            val role = item.optString("role")
+            val content = item.optString("content")
+            if (content.isNotBlank()) addMessage(if (role == "user") "YOU" else "NEXUS", content)
+        }
+    }
+
+    private fun clearConversation() {
+        AlertDialog.Builder(this)
+            .setTitle("گفت‌وگوی جدید")
+            .setMessage("تاریخچهٔ همین گفت‌وگو از حافظهٔ برنامه پاک شود؟")
+            .setPositiveButton("پاک کردن") { _, _ ->
+                while (conversation.length() > 0) conversation.remove(0)
+                prefs.edit().remove("conversation").apply()
+                transcript.removeAllViews()
+                reply("گفت‌وگوی تازه شروع شد. چه کاری از دستم برمی‌آید؟", false)
+            }
+            .setNegativeButton("لغو", null)
+            .show()
+    }
+
     private fun showAiSettings() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(22, 8, 22, 0) }
         fun field(hintText: String, value: String, secret: Boolean = false): EditText =
@@ -261,17 +306,18 @@ class NexusActivity : Activity(), TextToSpeech.OnInitListener {
         }
         Thread {
             try {
-                val messages = JSONArray()
-                    .put(JSONObject().put("role", "system").put("content", "You are AEZ NEXUS, a concise Persian Android assistant. Explain limitations honestly. Never claim you performed device actions unless the app did them."))
-                    .put(JSONObject().put("role", "user").put("content", prompt))
+                val messages = JSONArray().put(JSONObject().put("role", "system").put("content", "You are AEZ NEXUS, a capable, friendly Persian Android assistant. Reply in the user\u0027s language, usually natural Persian. Use the conversation history to understand references and follow-ups. Be accurate, practical and concise. Never claim to have performed phone actions unless the Android app actually performed them. Do not ask for secrets or expose API keys. For dangerous, financial, account, messaging, deletion or privacy-sensitive actions, explain the steps and require the user to perform or explicitly approve them."))
+                val start = maxOf(0, conversation.length() - 24)
+                for (i in start until conversation.length()) messages.put(conversation.getJSONObject(i))
                 val body = JSONObject().put("model", model).put("messages", messages).toString()
                     .toRequestBody("application/json; charset=utf-8".toMediaType())
                 val request = Request.Builder().url(endpoint).header("Authorization", "Bearer $key").post(body).build()
                 http.newCall(request).execute().use { response ->
                     val responseText = response.body?.string().orEmpty()
                     if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
-                    val answer = JSONObject(responseText).getJSONArray("choices").getJSONObject(0)
-                        .getJSONObject("message").getString("content")
+                    val answerValue = JSONObject(responseText).getJSONArray("choices").getJSONObject(0)
+                        .getJSONObject("message").get("content")
+                    val answer = if (answerValue is String) answerValue else answerValue.toString()
                     runOnUiThread { reply(answer) }
                 }
             } catch (e: Exception) {
